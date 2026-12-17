@@ -483,3 +483,11 @@ body:not(.page-book) .btn{border-radius:0}
   .gio-footer-bar .wrap{justify-content:center;text-align:center}
   .gio-photo::before{inset:12px -10px -10px 12px}
 }
+
+/* Prenotazione: scelta del salone */
+.page-book .booking-salons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.page-book .booking-salon{display:flex;flex-direction:column;gap:6px;text-align:left;padding:20px 18px;border:1.5px solid var(--line,#ddd);background:#fff;border-radius:4px;cursor:pointer;font:inherit;color:inherit;min-height:44px;transition:border-color .15s,box-shadow .15s}
+.page-book .booking-salon strong{font-size:1.15rem;color:var(--gio-red)}
+.page-book .booking-salon:hover,.page-book .booking-salon:focus-visible{border-color:var(--gio-red);box-shadow:0 0 0 3px rgba(255,0,53,.12);outline:none}
+.page-book .booking-salon-current{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 14px;border-left:3px solid var(--gio-red);background:#fff5f7}
+@media (max-width:560px){.page-book .booking-salons{grid-template-columns:minmax(0,1fr)}}

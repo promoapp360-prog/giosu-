@@ -36,13 +36,14 @@ async function publicCatalog(t) {
       GROUP BY s.id
       ORDER BY s.sort, s.id`, [t.id]);
   const staff = await db.many(
-    `SELECT s.id, s.name, s.role_title, s.specialties, s.photo_url, s.bio,
+    `SELECT s.id, s.location_id, s.name, s.role_title, s.specialties, s.photo_url, s.bio,
             COALESCE(array_agg(ss.service_id) FILTER (WHERE ss.service_id IS NOT NULL), '{}') AS service_ids,
             COALESCE(array_agg(ss.service_id) FILTER (WHERE ss.service_id IS NOT NULL AND ss.online_bookable), '{}') AS online_service_ids
        FROM staff s LEFT JOIN staff_services ss ON ss.staff_id=s.id
       WHERE s.tenant_id=$1 AND s.active AND s.online_bookable GROUP BY s.id ORDER BY s.sort, s.id`, [t.id]);
   const priced = await require('../lib/service-pricing').attach(db, t.id, services);
-  return { categories: cats, services: priced.map(s => ({ ...s, operator_prices: s.operator_prices.filter(p => staff.some(person => person.id === p.staff_id)) })), staff };
+  const locations = await db.many('SELECT id, name, address, phone FROM locations WHERE tenant_id=$1 ORDER BY is_main DESC, id', [t.id]);
+  return { locations: locations.filter(l => staff.some(person => person.location_id === l.id)), categories: cats, services: priced.map(s => ({ ...s, operator_prices: s.operator_prices.filter(p => staff.some(person => person.id === p.staff_id)) })), staff };
 }
 
 function parseIds(v) {

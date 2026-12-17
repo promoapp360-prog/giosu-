@@ -36,7 +36,7 @@
 
   // ------------------------------------------------------------------ prenotazione
   function BookingApp(root) {
-    var S = { step: 1, audience: null, services: [], openCategories: null, staff: null, staffExplicit: false, date: null, time: null, days: [], daysFrom: null, slots: null, cat: null, busy: false, error: null };
+    var S = { location: null, allStaff: [], step: 1, audience: null, services: [], openCategories: null, staff: null, staffExplicit: false, date: null, time: null, days: [], daysFrom: null, slots: null, cat: null, busy: false, error: null };
     var params = new URLSearchParams(location.search);
     function mount(el) {
       for (var i = 1; i < arguments.length; i++) {
@@ -110,15 +110,30 @@
       if (s.gender) return s.gender === aud && s.audience !== 'bambino';
       return s.audience === aud;
     }
+    function salonList() { return (S.cat.locations || []).filter(function (l) { return S.allStaff.some(function (m) { return m.location_id === l.id; }); }); }
+    function salonName(l) { return String(l && l.name || '').split(/\s+[–-]\s+/).pop(); }
+    function multiSalon() { return salonList().length > 1; }
+    function currentSalon() { return salonList().find(function (l) { return l.id === S.location; }) || null; }
+    function chooseSalon(id) {
+      S.location = id;
+      S.cat.staff = S.allStaff.filter(function (m) { return m.location_id === id; });
+      S.services = []; S.openCategories = null; S.staff = null; S.staffExplicit = false; S.audience = null;
+      S.date = null; S.time = null; S.days = []; S.step = 1;
+    }
+    function catLabel(name) {
+      var l = currentSalon(), pre = l ? salonName(l) + ' · ' : '';
+      return pre && name.indexOf(pre) === 0 ? name.slice(pre.length) : name;
+    }
     function hasStaffStep() { return pricedChoice()||S.cat.booking.allow_staff_choice && eligibleStaff().length > 1; }
 
-    function stepsBar() { var n = hasStaffStep() ? 4 : 3; var cur = S.step > 2 && !hasStaffStep() ? S.step - 1 : S.step; var bar = h('div', { class: 'steps', 'aria-hidden': 'true' }); for (var i = 1; i <= n; i++) bar.appendChild(h('span', { class: i <= cur ? 'on' : '' })); return bar; }
+    function stepsBar(onSalon) { var extra = multiSalon() ? 1 : 0; var n = (hasStaffStep() ? 4 : 3) + extra; var cur = onSalon ? 1 : (S.step > 2 && !hasStaffStep() ? S.step - 1 : S.step) + extra; var bar = h('div', { class: 'steps', 'aria-hidden': 'true' }); for (var i = 1; i <= n; i++) bar.appendChild(h('span', { class: i <= cur ? 'on' : '' })); return bar; }
     function errBox() { return S.error ? h('div', { class: 'alert', role: 'alert', text: S.error }) : document.createTextNode(''); }
 
     function render() {
       root.innerHTML = '';
       if (!S.cat) { root.appendChild(h('div', { class: 'loading', text: 'Caricamento…' })); return; }
       if (!S.cat.booking.enabled) { root.appendChild(h('div', { class: 'alert info', text: 'Le prenotazioni online sono momentaneamente disattivate.' })); return; }
+      if (multiSalon() && !S.location) return stepSalon();
       if (S.step === 1) return stepServices();
       if (S.step === 2) return stepStaff();
       if (S.step === 3) return stepWhen();
@@ -126,10 +141,20 @@
       if (S.step === 5) return stepDone();
     }
 
+    function stepSalon() {
+      var list = h('div', { class: 'booking-salons' }, salonList().map(function (l) {
+        return h('button', { type: 'button', class: 'booking-salon', onclick: function () { chooseSalon(l.id); render(); } },
+          h('strong', { text: salonName(l) }),
+          l.address ? h('span', { class: 'meta', text: l.address }) : null,
+          l.phone ? h('span', { class: 'meta', text: 'Tel. ' + l.phone }) : null);
+      }));
+      mount(root, stepsBar(true), h('div', { class: 'step-title', text: 'Scegli il salone' }), h('p', { class: 'muted', text: 'Seleziona la sede in cui vuoi prenotare: vedrai i servizi e gli orari di quel salone.' }), list);
+    }
+
     function stepServices() {
       var auds = ['donna', 'uomo', 'bambino'].filter(function (a) { return S.cat.services.some(function (s) { return matchesAudience(s, a); }); });
       if (!S.audience || auds.indexOf(S.audience) < 0) S.audience = auds[0];
-      var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Per chi è il servizio' }, auds.map(function (a) {
+      var seg = auds.length < 2 ? null : h('div', { class: 'seg', role: 'group', 'aria-label': 'Per chi è il servizio' }, auds.map(function (a) {
         return h('button', { type: 'button', 'aria-pressed': String(S.audience === a), onclick: function () { S.audience = a; S.services = []; S.openCategories = null; render(); } }, AUD[a]);
       }));
       var list = h('div');
@@ -138,14 +163,14 @@
       var byCatName = {};
       matching.forEach(function (s) {
         var c = S.cat.categories.find(function (k) { return k.id === s.category_id; });
-        var name = c ? c.name : 'Altri servizi';
+        var name = c ? catLabel(c.name) : 'Altri servizi';
         if (!byCatName[name]) { byCatName[name] = []; catNames.push(name); }
         byCatName[name].push(s);
       });
       if (!Array.isArray(S.openCategories)) {
         var selectedService = matching.find(function (s) { return S.services.indexOf(s.id) >= 0; });
         var selectedCategory = selectedService && S.cat.categories.find(function (c) { return c.id === selectedService.category_id; });
-        S.openCategories = [selectedService ? (selectedCategory ? selectedCategory.name : 'Altri servizi') : catNames[0]].filter(Boolean);
+        S.openCategories = [selectedService ? (selectedCategory ? catLabel(selectedCategory.name) : 'Altri servizi') : catNames[0]].filter(Boolean);
       }
       catNames.forEach(function (cName) {
         var items = byCatName[cName];
@@ -190,7 +215,9 @@
             h('div',{class:'grow'},h('strong',{text:service.name}),h('div',{class:'meta',text:dur(service.duration_min)+' · '+serviceLabel(service)})),
             h('button',{type:'button',class:'btn btn-sm btn-ghost','aria-label':'Aggiungi '+service.name,onclick:function(){S.services.push(service.id);render();}},'Aggiungi'));
         }))):null;
-      mount(root, stepsBar(), h('div', { class: 'step-title', text: 'Scegli i servizi' }), h('p', { class: 'muted', text: 'Puoi selezionarne più di uno: verranno eseguiti uno dopo l’altro.' }), seg, list, related,
+      var salonBar = multiSalon() && currentSalon() ? h('div', { class: 'booking-salon-current' }, h('span', null, 'Salone: ', h('strong', { text: salonName(currentSalon()) })),
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: function () { S.location = null; S.cat.staff = S.allStaff; render(); } }, 'Cambia salone')) : null;
+      mount(root, stepsBar(), h('div', { class: 'step-title', text: 'Scegli i servizi' }), salonBar, h('p', { class: 'muted', text: 'Puoi selezionarne più di uno: verranno eseguiti uno dopo l’altro.' }), seg, list, related,
         h('div', { class: 'summary-bar' }, h('div', null, S.services.length ? [h('strong', { text: totalLabel(t) }), h('div', { class: 'small muted', text: 'Durata ' + dur(t.dur) })] : h('span', { class: 'muted', text: 'Nessun servizio selezionato' })),
           h('button', { class: 'btn btn-primary', disabled: !S.services.length||!eligibleStaff().length, onclick: function () {
             var elig = eligibleStaff();
@@ -356,7 +383,7 @@
         return h('li', null, h('span', { text: s.name }), h('span', { class: 'small muted', text: dur(s.duration_min) + ' · ' + euro(amt !== null ? amt : s.price_cents) }));
       }));
       var endTime = timeEnd(S.time, t.dur);
-      var recap = h('div', { class: 'recap' }, h('dl', null, h('dt', { text: 'Servizi' }), h('dd', null, svcList),
+      var recap = h('div', { class: 'recap' }, h('dl', null, currentSalon() ? [h('dt', { text: 'Salone' }), h('dd', { text: salonName(currentSalon()) + (currentSalon().address ? ' · ' + currentSalon().address : '') })] : null, h('dt', { text: 'Servizi' }), h('dd', null, svcList),
         h('dt', { text: 'Quando' }), h('dd', { text: longDate(S.date) + ' · ' + S.time + ' – ' + endTime }), h('dt', { text: 'Con' }), h('dd', { text: st ? st.name : 'Primo disponibile' }),
         h('dt', { text: 'Totale' }), h('dd', { text: totalLabel(t) + ' · ' + dur(t.dur) })));
       var form = detailsForm(function (data) {
@@ -399,7 +426,18 @@
     Promise.all([api('GET', '/api/public/catalog'),api('GET','/api/customer/me')]).then(function (data) {
       var cat=data[0];S.customer=data[1];
       S.cat = cat;
+      S.allStaff = cat.staff.slice();
       var pre = parseInt(params.get('servizio'), 10);
+      var preSvc = cat.services.find(function (s) { return s.id === pre; });
+      var sedeParam = String(params.get('sede') || '').toLowerCase();
+      var slug = function (v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); };
+      var bySlug = sedeParam && salonList().find(function (l) { return String(l.id) === sedeParam || slug(salonName(l)) === slug(sedeParam); });
+      var preSalon = bySlug ? bySlug.id : null;
+      if (!preSalon && preSvc) {
+        var doer = S.allStaff.find(function (m) { return staffCanDoOnline(m, preSvc); });
+        if (doer && preSvc.staff_restricted) preSalon = doer.location_id;
+      }
+      if (multiSalon() && salonList().some(function (l) { return l.id === preSalon; })) chooseSalon(preSalon);
       var svc = cat.services.find(function (s) { return s.id === pre && s.online_bookable; });
       if (svc) { S.audience = svc.audience; S.services = [svc.id]; }
       if (svc && params.get('attesa') === '1' && cat.booking.waitlist_enabled) {

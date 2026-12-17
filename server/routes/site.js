@@ -115,7 +115,7 @@ function layout(t, { title, description, body, path = '/', bodyClass = '', scrip
 ${s.site.hero_image ? `<meta property="og:image" content="${e(s.site.hero_image)}">` : ''}<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest?v=4"><link rel="icon" href="${e(b.favicon_url || '/favicon.svg?v=6')}"><link rel="apple-touch-icon" href="/assets/pwa-icon-180.png?v=4">
-${SITE_FONTS}<link rel="stylesheet" href="/assets/site.css?v=22">
+${SITE_FONTS}<link rel="stylesheet" href="/assets/site.css?v=23">
 <style>:root{--primary:${e(b.primary)};--accent:${e(b.accent)};--bg:${e(b.background)};--font-h:'${e(b.font_heading)}',Georgia,serif;--font-b:'${e(b.font_body)}',system-ui,sans-serif}</style>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head><body class="${e(bodyClasses)}">
@@ -176,13 +176,13 @@ function beforeAfterPair(n) {
   const [before, after] = BA(n);
   return `<figure class="gio-ba"><div><img src="${before}" alt="Prima" loading="lazy" width="960" height="1280"><span>Prima</span></div><div><img src="${after}" alt="Dopo" loading="lazy" width="960" height="1280"><span>Dopo</span></div></figure>`;
 }
-function salonCards(withMaps = false) {
+function salonCards(withMaps = false, booking = false) {
   return `<div class="gio-salons">${GIO.salons.map(x => `<article class="gio-salon" id="sede-${x.slug}">
     ${withMaps ? `<div class="gio-map"><iframe title="Mappa del salone di ${e(x.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(x.mapsQuery)}&output=embed"></iframe></div>` : ''}
     <p class="gio-script">Salone di</p><h3>${e(x.name)}</h3>
     <p class="contact-line">${icon('pin')} <span>${e(x.address)}, ${e(x.zip)} ${e(x.city)}</span></p>
     <p class="contact-line">${icon('phone')} <a href="${telHref(x.phone)}">${e(x.phone)}</a></p>
-    <p class="gio-salon-actions"><a class="btn btn-outline" href="${e(x.maps)}" target="_blank" rel="noopener noreferrer">Apri in Maps</a><a class="btn btn-outline" href="/servizi#${x.slug}">Listino ${e(x.name)}</a></p>
+    <p class="gio-salon-actions"><a class="btn btn-outline" href="${e(x.maps)}" target="_blank" rel="noopener noreferrer">Apri in Maps</a><a class="btn btn-outline" href="/servizi#${x.slug}">Listino ${e(x.name)}</a>${booking ? `<a class="btn btn-primary btn-book" href="/prenota?sede=${x.slug}">Prenota a ${e(x.name)}</a>` : ''}</p>
   </article>`).join('')}</div>`;
 }
 
@@ -233,7 +233,7 @@ ${reviews.map(r => `<blockquote class="review"><div class="stars" aria-label="${
 <section class="gio-cta"><div class="wrap center"><p class="gio-script">Treat Yourself</p><h2>Richiedi appuntamento</h2>
   <p>Scegli servizio, sede, giorno e orario: la conferma arriva subito.</p>${booking ? bookBtn('Prenota on line', 'btn-lg') : `<a class="btn btn-primary" href="${telHref(c.phone)}">Chiama il salone</a>`}</div></section>
 
-<section class="gio-section"><div class="wrap">${head('Our salons', 'Vieni a trovarci', GIO.visitText, 'center')}${salonCards(false)}</div></section>`;
+<section class="gio-section"><div class="wrap">${head('Our salons', 'Vieni a trovarci', GIO.visitText, 'center')}${salonCards(false, booking)}</div></section>`;
   return layout(t, { body, path: '/' });
 }
 
@@ -296,7 +296,7 @@ function contactPage(t) {
   const booking = t.modules.booking && s.booking.enabled;
   const body = `<section class="gio-pagehead"><div class="wrap center"><p class="gio-script">Info e prenotazioni</p><h1>Contatti</h1><p class="gio-lead">Non esitare a contattarci per richiedere informazioni o per prenotare il tuo appuntamento.</p>
   ${booking ? bookBtn() : ''}</div></section>
-  <section class="gio-section gio-soft"><div class="wrap">${salonCards(true)}</div></section>
+  <section class="gio-section gio-soft"><div class="wrap">${salonCards(true, booking)}</div></section>
   <section class="gio-section"><div class="wrap narrow center"><p class="gio-script">Orari</p><h2>Quando siamo aperti</h2><table class="hours">${hoursRows(s.hours)}</table>
   ${c.whatsapp ? `<p class="contact-line">${icon('whatsapp')} <a href="${e(waUrl(c.whatsapp, 'Ciao!'))}" target="_blank" rel="noopener">Scrivici su WhatsApp</a></p>` : ''}
   ${c.email ? `<p class="contact-line">${icon('mail')} <a href="mailto:${e(c.email)}">${e(c.email)}</a></p>` : ''}</div></section>`;
@@ -307,22 +307,22 @@ function bookPage(t) {
   if (!(t.modules.booking && t.settings.booking.enabled)) {
     return layout(t, { title: 'Prenota', body: `<section class="page-head"><div class="wrap"><h1>Prenotazioni</h1><p class="lead">Le prenotazioni online sono momentaneamente disattivate. Chiamaci: Sant'Agnello ${e(GIO.salons[0].phone)} · Meta ${e(GIO.salons[1].phone)}.</p></div></section>` });
   }
-  const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">Prenotazione online</p><h1>Prenota il tuo appuntamento</h1><p class="small muted">Scegli prima la sede: ogni categoria indica Sant'Agnello o Meta.</p></div></section>
+  const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">Prenotazione online</p><h1>Prenota il tuo appuntamento</h1><p class="small muted">Scegli il salone, poi servizi, giorno e orario.</p></div></section>
   <section class="section"><div class="wrap narrow"><div id="booking-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div>
   <noscript><p>Per prenotare online è necessario JavaScript. In alternativa chiamaci al ${e(t.settings.contact.phone)}.</p></noscript></div></section>`;
-  return layout(t, { title: 'Prenota on line', description: `Prenota online da ${t.settings.brand.name}: scegli servizio, giorno e orario disponibili.`, body, path: '/prenota', bodyClass: 'page-book', scripts: ['/assets/booking.js?v=8'] });
+  return layout(t, { title: 'Prenota on line', description: `Prenota online da ${t.settings.brand.name}: scegli servizio, giorno e orario disponibili.`, body, path: '/prenota', bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
 }
 
 function managePage(t) {
   const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">La tua prenotazione</p><h1>Gestisci prenotazione</h1></div></section>
   <section class="section"><div class="wrap narrow"><div id="manage-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div></div></section>`;
-  return layout(t, { title: 'La tua prenotazione', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=8'] });
+  return layout(t, { title: 'La tua prenotazione', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
 }
 
 function waitlistInvitePage(t) {
   const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">Lista d’attesa</p><h1>Conferma il posto</h1></div></section>
   <section class="section"><div class="wrap narrow"><div id="waitlist-invite-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div></div></section>`;
-  return layout(t, { title: 'Conferma il posto', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=8'] });
+  return layout(t, { title: 'Conferma il posto', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
 }
 
 function legal(t, kind) {
