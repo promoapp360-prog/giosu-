@@ -1,0 +1,42 @@
+modules = ["nodejs-20", "python-base-3.13", "postgresql-16"]
+run = "npm install --no-audit --no-fund --omit=dev && npm start"
+entrypoint = "server/index.js"
+
+[nix]
+channel = "stable-24_05"
+
+[env]
+NODE_ENV = "development"
+APP_TIMEZONE = "Europe/Rome"
+DEFAULT_TENANT = "gio-parrucchieri"
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 22549
+externalPort = 3000
+
+[deployment]
+deploymentTarget = "autoscale"
+build = ["npm", "install", "--omit=dev"]
+run = ["node", "server/index.js"]
+
+[userenv]
+
+[userenv.shared]
+GMAIL_ENABLED = "false"
+WAITLIST_INVITES_ENABLED = "false"
+WAITLIST_INVITE_PRIORITY = "fifo"
+WAITLIST_INVITE_PROVIDER = "gmail"
+WAITLIST_INVITE_TTL_MIN = "120"
+SCHEDULER_INTERVAL_MIN = "15"
