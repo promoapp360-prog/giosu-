@@ -363,7 +363,7 @@ module.exports = function (r) {
     auth.require(req.user, 'agenda.view');
     const rows=await db.many(`SELECT s.*, COALESCE(array_agg(ss.service_id) FILTER (WHERE ss.service_id IS NOT NULL), '{}') AS service_ids
                       FROM staff s LEFT JOIN staff_services ss ON ss.staff_id=s.id WHERE s.tenant_id=$1 AND ($2::int IS NULL OR s.id=$2) GROUP BY s.id ORDER BY s.sort, s.id`, [req.tenant.id,policy.ownCalendar(req.user)?req.user.staff_id||-1:null]);
-    return rows.map(s=>policy.owner(req.user)?s:{id:s.id,name:s.name,color:s.color,schedule:s.schedule,active:s.active,service_ids:s.service_ids,photo_url:s.photo_url});
+    return rows.map(s=>policy.owner(req.user)?s:{id:s.id,location_id:s.location_id,name:s.name,color:s.color,schedule:s.schedule,active:s.active,service_ids:s.service_ids,photo_url:s.photo_url});
   });
   async function saveStaff(req, id) {
     auth.require(req.user, 'staff.manage');
@@ -388,6 +388,12 @@ module.exports = function (r) {
       active: b.active === undefined ? true : U.bool(b.active), sort: U.int(b.sort || 0),
     };
     const serviceIds = (b.service_ids || []).map(x => U.int(x, { min: 1 }));
+    // Salone dell'operatore: undefined = invariato, vuoto = nessuno, altrimenti una sede del salone.
+    let locationId;
+    if (b.location_id !== undefined) {
+      locationId = b.location_id === null || b.location_id === '' ? null : U.int(b.location_id, { min: 1, name: 'Salone' });
+      if (locationId && !await db.one('SELECT id FROM locations WHERE tenant_id=$1 AND id=$2', [req.tenant.id, locationId])) throw H.bad('Salone non valido');
+    }
     return db.tx(async c => {
       let row;
       const vals = [f.name, f.role_title, f.bio, f.specialties, f.photo_url, f.phone, f.email, f.color, schedule, f.commission_pct, f.online_bookable, f.show_on_site, f.active, f.sort];
@@ -395,9 +401,11 @@ module.exports = function (r) {
         row = await c.one(`UPDATE staff SET name=$3, role_title=$4, bio=$5, specialties=$6, photo_url=$7, phone=$8, email=$9, color=$10, schedule=$11,
                              commission_pct=$12, online_bookable=$13, show_on_site=$14, active=$15, sort=$16 WHERE tenant_id=$1 AND id=$2 RETURNING *`, [req.tenant.id, id, ...vals]);
         if (!row) throw H.notFound();
+        if (locationId !== undefined) row = await c.one('UPDATE staff SET location_id=$3 WHERE tenant_id=$1 AND id=$2 RETURNING *', [req.tenant.id, id, locationId]);
       } else {
         row = await c.one(`INSERT INTO staff(tenant_id, name, role_title, bio, specialties, photo_url, phone, email, color, schedule, commission_pct, online_bookable, show_on_site, active, sort)
                            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [req.tenant.id, ...vals]);
+        if (locationId) row = await c.one('UPDATE staff SET location_id=$2 WHERE id=$1 RETURNING *', [row.id, locationId]);
       }
       await c.query('DELETE FROM staff_services WHERE staff_id=$1', [row.id]);
       if (serviceIds.length) {

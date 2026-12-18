@@ -13,15 +13,18 @@ const PPM = 37 / 15; // 15 minuti = 37 px (1 ora = 148 px), come nell'agenda del
 const WD = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
 
 export default async function ({ content, actions, params }) {
-  const S = { view: pref('agenda_view') || 'day',step:[5,10,15,20,30,60].includes(+pref('agenda_step'))?+pref('agenda_step'):15, date: params[0] && /^\d{4}-\d{2}-\d{2}$/.test(params[0]) ? params[0] : today(), staffFilter: pref('agenda_staff') || '', data: null };
+  const S = { view: pref('agenda_view') || 'day',step:[5,10,15,20,30,60].includes(+pref('agenda_step'))?+pref('agenda_step'):15, date: params[0] && /^\d{4}-\d{2}-\d{2}$/.test(params[0]) ? params[0] : today(), staffFilter: pref('agenda_staff') || '', locFilter: pref('agenda_location') || '', data: null };
   const services = await cached('services', '/api/admin/r/services?active=1');
   const categories = await cached('categories', '/api/admin/r/categories');
+  const locations = await cached('locations', '/api/admin/r/locations').catch(() => []);
+  const locName = l => String(l?.name || '').split(/\s+[–-]\s+/).pop();
   const editable = can('agenda.edit')||can('agenda.own');
   if(state.me.role==='base'||state.me.role==='operator')S.staffFilter='';
 
   const dateI = h('input', { type: 'date', value: S.date, style: { width: 'auto' }, onchange: () => { S.date = dateI.value; load(); } });
   const viewSeg = h('div', { class: 'seg agenda-view-seg' }, [['day', 'Giornaliera'], ['week', 'Settimanale'], ['month', 'Mensile']].map(([k, l]) => h('button', { 'data-v': k, onclick: () => { S.view = k; pref('agenda_view', k); load(); } }, l)));
   const staffSel = h('select', { class: 'agenda-staff-sel', 'aria-label': 'Operatore visualizzato', style: { width: 'auto' }, onchange: () => { S.staffFilter = staffSel.value; pref('agenda_staff', S.staffFilter); render(); } });
+  const locSel = h('select', { class: 'agenda-loc-sel', 'aria-label': 'Salone visualizzato', style: { width: 'auto' }, onchange: () => { S.locFilter = locSel.value; pref('agenda_location', S.locFilter); render(); } });
   const goToday=button('Vai a oggi',()=>{S.renderKey=null;S.date=today();load();},'btn ghost');
   const clockEl = h('span', { class: 'agenda-clock', 'aria-label': 'Ora attuale' });
   const updateClock = () => { clockEl.textContent = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: state.tenant?.timezone || 'Europe/Rome' }).format(new Date()); };
@@ -39,7 +42,7 @@ export default async function ({ content, actions, params }) {
   const dates=dateCarousel({onSelect:day=>{S.date=day;S.view='day';pref('agenda_view','day');load();}});
   const toolbar = h('div', { class: 'agenda-toolbar' },
     h('button', { class: 'btn icon', 'aria-label': 'Precedente', onclick: () => shift(-1) }, icon('chevL')), h('button', { class: 'btn', onclick: () => { S.renderKey=null;S.date = today(); load(); } }, 'Oggi'),
-    h('button', { class: 'btn icon', 'aria-label': 'Successivo', onclick: () => shift(1) }, icon('chevR')), label, clockEl, goToday, h('div', { class: 'spacer' }), dateI, staffSel, viewSeg, pendingBtn,
+    h('button', { class: 'btn icon', 'aria-label': 'Successivo', onclick: () => shift(1) }, icon('chevR')), label, clockEl, goToday, h('div', { class: 'spacer' }), dateI, locSel, staffSel, viewSeg, pendingBtn,
     can('waitlist.manage') && state.tenant.modules.waitlist !== false ? waitlistBtn : null,
     legendTip,
     button('Aggiorna',load,'btn'));
@@ -93,15 +96,28 @@ export default async function ({ content, actions, params }) {
     } catch (e) { toastErr(e); }
   }
 
+  // Filtro salone: un operatore appartiene alla sede indicata nella sua scheda (staff.location_id).
+  function salonsInUse() { const ids = new Set((S.data?.staff || []).map(s => s.location_id).filter(Boolean)); return (Array.isArray(locations) ? locations : []).filter(l => ids.has(l.id)); }
+  function staffInSalon(st) { return !S.locFilter || String(st?.location_id || '') === S.locFilter; }
+  function visibleStaff() { return (S.data?.staff || []).filter(staffInSalon); }
+  function staffIdInSalon(id) { if (!S.locFilter) return true; const st = (S.data?.staff || []).find(s => s.id === id); return staffInSalon(st); }
+  function apptInSalon(a) { return !S.locFilter || staffIdInSalon(a.staff_id) || (a.services || []).some(r => staffIdInSalon(r.staff_id)); }
+
   function render() {
     const d = S.data; if (!d) return;
+    const salons = salonsInUse();
+    if (S.locFilter && !salons.some(l => String(l.id) === S.locFilter)) S.locFilter = '';
+    locSel.hidden = salons.length < 2;
+    locSel.replaceChildren(h('option', { value: '' }, 'Tutti i saloni'), ...salons.map(l => h('option', { value: l.id }, locName(l))));
+    locSel.value = S.locFilter;
+    if (S.staffFilter && S.staffFilter !== '__working__' && !visibleStaff().some(s => String(s.id) === S.staffFilter)) S.staffFilter = '';
     hoverCleanup.splice(0).forEach(fn=>fn());
     if(S.staffFilter&&S.staffFilter!=='__working__'&&!d.staff.some(s=>String(s.id)===S.staffFilter))S.staffFilter='';
     staffSel.innerHTML = '';
     staffSel.append(
       h('option', { value: '' }, 'Tutti i collaboratori'),
       h('option', { value: '__working__' }, 'Collaboratori al lavoro'),
-      d.staff.map(s => h('option', { value: s.id }, s.name))
+      visibleStaff().map(s => h('option', { value: s.id }, s.name))
     );
     staffSel.value = S.staffFilter;
     goToday.hidden=today()>=S.from&&today()<=S.to;
@@ -112,12 +128,12 @@ export default async function ({ content, actions, params }) {
       waitlistBtn.replaceChildren(icon('clock'), h('span', { class: 'agenda-waitlist-cnt', text: String(wc) }));
       waitlistBtn.title = wc ? `${wc} iscrizioni alla lista d’attesa (apri elenco)` : 'Lista d’attesa vuota (aggiungi cliente)';
     }
-    const pend = d.appointments.filter(a => a.status === 'in_attesa').length;
+    const pend = d.appointments.filter(a => a.status === 'in_attesa' && apptInSalon(a)).length;
     pendingBtn.textContent = ''; pendingBtn.append(icon('bell'), `Da confermare: ${pend}`); pendingBtn.classList.toggle('primary', pend > 0);
     if (S.view === 'day') label.textContent = longDate(S.date);
     else if (S.view === 'week') label.textContent = `${longDate(S.from).replace(/ \d{4}$/, '')} – ${longDate(S.to)}`;
     else label.textContent = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(S.date.slice(0, 8) + '15T00:00:00Z'));
-    const key=`${S.view}:${S.date}:${S.staffFilter}`,old=cal.querySelector('.cal');
+    const key=`${S.view}:${S.date}:${S.locFilter}:${S.staffFilter}`,old=cal.querySelector('.cal');
     const scroll=old&&S.renderKey===key?{top:old.scrollTop,left:old.scrollLeft}:null;S.renderKey=key;
     cal.innerHTML = '';
     if (S.view === 'month') return cal.appendChild(monthView());
@@ -132,7 +148,7 @@ export default async function ({ content, actions, params }) {
     const month = S.date.slice(0, 7);
     for (let i = 0; i < 42; i++) {
       const day = addDays(S.from, i);
-      const list = d.appointments.filter(a => localParts(a.starts_at).date === day && (!S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter||a.services.some(s=>String(s.staff_id)===S.staffFilter)));
+      const list = d.appointments.filter(a => localParts(a.starts_at).date === day && apptInSalon(a) && (!S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter||a.services.some(s=>String(s.staff_id)===S.staffFilter)));
       const closed = !salonWindowsFor(day).length;
       grid.appendChild(h('div', { class: `md${day.slice(0, 7) !== month ? ' out' : ''}${day === today() ? ' today' : ''}`, onclick: () => { S.date = day; S.view = 'day'; pref('agenda_view', 'day'); load(); } },
         h('b', { text: String(+day.slice(8)) }), closed ? h('div', { class: 'small muted', text: 'Chiuso' }) : null,
@@ -174,13 +190,13 @@ export default async function ({ content, actions, params }) {
   function gridView(scroll) {
     const d = S.data;
     let cols;
-    const staffList = d.staff.filter(s => {
+    const staffList = visibleStaff().filter(s => {
       if (S.staffFilter === '__working__') return S.view !== 'day' || isStaffWorkingOn(s, S.date);
       return !S.staffFilter || String(s.id) === S.staffFilter;
     });
     if (S.view === 'day') cols = staffList.map(s => ({ key: `s${s.id}`, date: S.date, staffId: s.id, title: String(s.name || '').toUpperCase(), staff: s }));
     else cols = Array.from({ length: 7 }, (_, i) => { const day = addDays(S.from, i); return { key: `d${day}`, date: day, staffId: S.staffFilter && S.staffFilter !== '__working__' ? +S.staffFilter : null, title: `${WD[weekday(day)]} ${+day.slice(8)}/${+day.slice(5, 7)}`.toUpperCase(), today: day === today() }; });
-    if (!cols.length) return h('div', { class: 'card empty', text: 'Nessun operatore attivo: aggiungilo in “Staff e turni”.' });
+    if (!cols.length) return h('div', { class: 'card empty', text: S.locFilter ? 'Nessun operatore attivo in questo salone: assegnalo alla sede in “Staff e turni”.' : 'Nessun operatore attivo: aggiungilo in “Staff e turni”.' });
 
     // fascia oraria visualizzata: esattamente apertura..chiusura del salone (o apertura straordinaria del giorno)
     let minS = 24 * 60, maxE = 0;
@@ -271,7 +287,7 @@ export default async function ({ content, actions, params }) {
           };
         });
       });
-      const list = projected.filter(a => localParts(a.starts_at).date === c.date && (!c.staffId || a.staff_id === c.staffId) && (S.view === 'day' || !S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter))
+      const list = projected.filter(a => localParts(a.starts_at).date === c.date && (!c.staffId || a.staff_id === c.staffId) && staffIdInSalon(a.staff_id) && (S.view === 'day' || !S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter))
         .map(a => {
           const sMin = toMin(localParts(a.starts_at).time);
           const rawEnd = Math.max(sMin + 10, toMin(localParts(a.ends_at).time) || 1440);
@@ -289,7 +305,7 @@ export default async function ({ content, actions, params }) {
         if (ev.target.closest('.appt,.staff-rest,.absence')) return;
         const r = col.getBoundingClientRect();
         const m = Math.floor(((ev.clientY - r.top) / PPM + minS) / 15) * 15;
-        const targetStaff = c.staffId || (S.staffFilter && S.staffFilter !== '__working__' ? +S.staffFilter : (d.staff[0] || {}).id);
+        const targetStaff = c.staffId || (S.staffFilter && S.staffFilter !== '__working__' ? +S.staffFilter : (visibleStaff()[0] || d.staff[0] || {}).id);
         quickCreatePanel?.close();
         quickCreatePanel = openQuickCreate({
           colEl: col,
@@ -370,14 +386,23 @@ export default async function ({ content, actions, params }) {
 
   // ------------------------------------------------------------ drag & drop
   function enableDrag(el, it, col, movable, serviceItemId) {
+    // Evita spostamenti involontari: col mouse il trascinamento parte solo oltre 10 px;
+    // al tocco serve una pressione prolungata, altrimenti il gesto resta uno scorrimento dell'agenda.
+    el.addEventListener('touchmove', e => { if (el.classList.contains('dragging')) e.preventDefault(); }, { passive: false });
     el.addEventListener('pointerdown', ev => {
       if(placement.active||blocks.active)return;
       if (ev.target.classList.contains('resize') || ev.target.closest('.appt-posa-zone') || ev.button !== 0) return;
-      const sx = ev.clientX, sy = ev.clientY; let dragging = false; let target = null;
+      const sx = ev.clientX, sy = ev.clientY; let dragging = false; let target = null; let moved = false;
+      const touch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
+      let armed = !touch;
+      const hold = touch && movable ? setTimeout(() => { if (!moved) { armed = true; el.classList.add('drag-ready'); navigator.vibrate?.(15); } }, 400) : null;
       const { colEls } = S.geom;const step=5;
+      const startDrag = () => { dragging = true; el.classList.remove('drag-ready'); el.classList.add('dragging'); try { el.setPointerCapture(ev.pointerId); } catch {} };
       const move = e => {
         const dx = e.clientX - sx, dy = e.clientY - sy;
-        if (!dragging && Math.hypot(dx, dy) > 6 && movable) { dragging = true; el.classList.add('dragging'); el.setPointerCapture(ev.pointerId); }
+        const dist = Math.hypot(dx, dy);
+        if (!dragging && dist > 8) moved = true;
+        if (!dragging && movable && armed && dist > (touch ? 4 : 10)) startDrag();
         if (!dragging) return;
         const snap = Math.round(dy / PPM / step) * step;
         el.style.transform = `translate(${dx}px, ${snap * PPM}px)`;
@@ -386,10 +411,11 @@ export default async function ({ content, actions, params }) {
         target = over ? { c: over.c, delta: snap } : null;
       };
       const up = async e => {
+        clearTimeout(hold); el.classList.remove('drag-ready');
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         S.geom.colEls.forEach(x => x.el.classList.remove('drop'));
         if(e.type==='pointercancel'){el.classList.remove('dragging');el.style.transform='';return;}
-        if (!dragging) { openAppt(it.a.id, serviceItemId); return; }
+        if (!dragging) { if (!touch || !moved) openAppt(it.a.id, serviceItemId); return; }
         el.classList.remove('dragging');
         if (!target || (target.delta === 0 && target.c.key === col.key)) { el.style.transform = ''; return; }
         const newMin = it.s + target.delta;
@@ -424,11 +450,19 @@ export default async function ({ content, actions, params }) {
   function enableResize(handle, el, it) {
     handle.addEventListener('pointerdown', ev => {
       ev.stopPropagation(); handle.setPointerCapture(ev.pointerId);
-      const sy = ev.clientY; const h0 = el.offsetHeight; let newDur = it.e - it.s;
-      const move = e => { const step = 5; newDur = Math.max(step, Math.round((h0 + e.clientY - sy) / PPM / step) * step); el.style.height = `${newDur * PPM - 2}px`; };
+      // La durata parte da quella reale (non dall'altezza disegnata del box) e cambia solo con un trascinamento vero.
+      const sy = ev.clientY; const h0 = el.style.height; const base = it.e - it.s; let newDur = base; let active = false;
+      const move = e => {
+        const dy = e.clientY - sy;
+        if (!active && Math.abs(dy) < 6) return;
+        active = true; el.classList.add('resizing');
+        const step = 5; newDur = Math.max(step, Math.round((base + dy / PPM) / step) * step);
+        el.style.height = `${Math.max(20, Math.round(newDur * PPM) - 8)}px`;
+      };
       const up = async e => {
+        el.classList.remove('resizing');
         handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up);handle.removeEventListener('pointercancel',up);
-        if(e.type==='pointercancel'){el.style.height=`${h0}px`;return;}
+        if(e.type==='pointercancel'||!active){el.style.height=h0;return;}
         if (newDur === it.e - it.s) return;
         try {
           const item = it.a.shared_projection ? it.a.service_item : null;
@@ -462,7 +496,7 @@ export default async function ({ content, actions, params }) {
   }
 
   async function showPending() {
-    const list = S.data.appointments.filter(a => a.status === 'in_attesa');
+    const list = S.data.appointments.filter(a => a.status === 'in_attesa' && apptInSalon(a));
     const body = h('div');
     if (!list.length) body.append(h('div', { class: 'empty', text: 'Nessuna richiesta da confermare nel periodo visualizzato' }));
     list.forEach(a => body.append(h('div', { class: 'list-row' }, h('div', { class: 'grow' }, h('strong', { text: fullName(a) }), h('div', { class: 'small muted', text: `${fmtDateTime(a.starts_at)} · ${a.services.map(s => s.name).join(', ')} · ${a.staff_name}` })),
@@ -494,7 +528,7 @@ export default async function ({ content, actions, params }) {
     if(key==='a'&&editable){e.preventDefault();newAppointment({});}
     else if(key==='b'&&editable){e.preventDefault();newBlock();}
     else if(key==='m'&&editable){e.preventDefault();startBlocks();}
-    else if(/^[1-9]$/.test(key)){const staff=S.data?.staff[+key-1];if(staff){e.preventDefault();S.staffFilter=String(staff.id);S.view='week';load();}}
+    else if(/^[1-9]$/.test(key)){const staff=visibleStaff()[+key-1];if(staff){e.preventDefault();S.staffFilter=String(staff.id);S.view='week';load();}}
     else if(key==='0'){e.preventDefault();S.view='day';S.staffFilter='';load();}
     else if(key==='arrowleft'||key==='arrowright'){e.preventDefault();S.date=addDays(S.date,key==='arrowleft'?-7:7);load();}
     else if(key==='delete'){e.preventDefault();S.renderKey=null;S.view='day';S.date=today();S.staffFilter='';load();}

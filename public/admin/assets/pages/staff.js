@@ -4,13 +4,13 @@ const DAYS = [[1, 'Lunedì'], [2, 'Martedì'], [3, 'Mercoledì'], [4, 'Giovedì'
 const KINDS = [['ferie', 'Ferie'], ['malattia', 'Malattia'], ['permesso', 'Permesso'], ['ritardo', 'Ritardo'], ['chiusura', 'Chiusura straordinaria'], ['altro', 'Altro']];
 
 export default async function ({ content, actions }) {
-  let tab = 'staff', staff = [], services = [], absences = [];
+  let tab = 'staff', staff = [], services = [], absences = [], locations = [];
   const body = h('div');
   content.append(body);
   actions.append(h('button', { class: 'btn primary', onclick: () => (tab === 'staff' ? editStaff() : editAbsence()) }, icon('plus'), 'Nuovo'));
   async function load() {
     body.innerHTML = ''; body.appendChild(loading());
-    try { [staff, services, absences] = await Promise.all([get('/api/admin/staff'), get('/api/admin/r/services?active=1'), get('/api/admin/r/absences?future=1')]); } catch (e) { return toastErr(e); }
+    try { [staff, services, absences, locations] = await Promise.all([get('/api/admin/staff'), get('/api/admin/r/services?active=1'), get('/api/admin/r/absences?future=1'), get('/api/admin/r/locations').catch(() => [])]); } catch (e) { return toastErr(e); }
     invalidate('staff'); render();
   }
   function render() {
@@ -20,7 +20,7 @@ export default async function ({ content, actions }) {
       body.append(h('div', { class: 'grid g3' }, staff.map(s => h('div', { class: 'card', style: { cursor: 'pointer' }, onclick: () => editStaff(s) }, h('div', { class: 'card-b row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } },
         s.photo_url ? h('img', { src: s.photo_url, alt: '', style: { width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover' } }) : h('div', { class: 'avatar', style: { width: '56px', height: '56px', fontSize: '1.4rem', background: s.color }, text: s.name[0] }),
         h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { class: 'row' }, h('strong', { text: s.name }), s.active ? null : h('span', { class: 'badge err', text: 'Disattivo' })),
-          h('div', { class: 'small muted', text: s.role_title || '' }), h('div', { class: 'small', style: { marginTop: '6px' }, text: s.service_ids.length ? `${s.service_ids.length} servizi abilitati` : 'Tutti i servizi' }),
+          h('div', { class: 'small muted', text: [s.role_title, locations.length > 1 ? String(locations.find(l => l.id === s.location_id)?.name || 'Nessun salone').split(/\s+[–-]\s+/).pop() : null].filter(Boolean).join(' · ') }), h('div', { class: 'small', style: { marginTop: '6px' }, text: s.service_ids.length ? `${s.service_ids.length} servizi abilitati` : 'Tutti i servizi' }),
           h('div', { class: 'small muted', text: scheduleSummary(s) }),
           h('div', { class: 'row', style: { marginTop: '6px', gap: '6px' } }, s.online_bookable ? h('span', { class: 'badge ok', text: 'Prenotabile online' }) : null, s.commission_pct ? h('span', { class: 'badge', text: `Provvigione ${s.commission_pct}%` }) : null)))))),
       !staff.length ? h('div', { class: 'card empty', text: 'Nessun operatore' }) : null);
@@ -39,6 +39,7 @@ export default async function ({ content, actions }) {
   function editStaff(s) {
     const f = form([
       { name: 'name', label: 'Nome', required: true }, { name: 'role_title', label: 'Ruolo / qualifica' },
+      ...(locations.length > 1 ? [{ name: 'location_id', label: 'Salone', type: 'select', emptyLabel: 'Nessun salone', options: locations.map(l => [l.id, String(l.name || '').split(/\s+[–-]\s+/).pop()]) }] : []),
       { name: 'phone', label: 'Telefono', type: 'tel' }, { name: 'email', label: 'Email', type: 'email' },
       { name: 'specialties', label: 'Specializzazioni (sul sito)', full: true }, { name: 'bio', label: 'Presentazione (sul sito)', type: 'textarea' },
       { name: 'photo_url', label: 'Fotografia', type: 'image' },
