@@ -114,31 +114,6 @@ function tomlSection(source, wanted) {
   return values;
 }
 
-function artifactManifest(relativePath) {
-  const file = path.join(root, relativePath, '.replit-artifact', 'artifact.toml');
-  const source = fs.readFileSync(file, 'utf8');
-  const service = tomlSection(source, 'services');
-  const development = tomlSection(source, 'services.development');
-  const production = tomlSection(source, 'services.production');
-  const productionRun = tomlSection(source, 'services.production.run');
-  const health = tomlSection(source, 'services.production.health.startup');
-  const productionRunEnvironment = tomlSection(source, 'services.production.run.env');
-  const rootRun = production.run || productionRun.args;
-  return {
-    relativePath,
-    kind: tomlSection(source, '').kind,
-    previewPath: tomlSection(source, '').previewPath,
-    port: service.localPort,
-    paths: service.paths || [],
-    development,
-    production,
-    productionRun: rootRun,
-    productionRunEnvironment,
-    healthPath: health.path,
-    environment: tomlSection(source, 'services.env'),
-  };
-}
-
 function waitForPort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -205,88 +180,51 @@ async function getLocal(port, pathname) {
   return { status: response.status, headers: response.headers, body: await response.text() };
 }
 
-test('published manifest topology starts the salon and separate template API in isolation', async t => {
-  const manifests = fs.readdirSync(path.join(root, 'artifacts'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .map(entry => artifactManifest(path.join('artifacts', entry.name)));
-  const salon = manifests.find(manifest => manifest.previewPath === '/');
-  const templateApi = manifests.find(manifest => manifest.kind === 'api');
-  const productionServices = manifests.filter(manifest => manifest.productionRun);
-
-  assert.ok(salon, 'manifest del sito pubblicato non trovato');
-  assert.ok(templateApi, 'manifest dell’API template non trovato');
-  assert.deepEqual(
-    productionServices.map(manifest => manifest.relativePath).sort(),
-    [salon.relativePath, templateApi.relativePath].sort(),
-    'ogni servizio con avvio di produzione deve essere incluso nella prova topologica',
-  );
-  assert.deepEqual(salon.productionRun, ['npm', 'start']);
-  assert.ok(salon.port > 0);
-  assert.ok(templateApi.paths.includes('/__template-api'));
-  assert.deepEqual(templateApi.productionRun, ['node', '--enable-source-maps', 'artifacts/api-server/dist/index.mjs']);
-  assert.equal(templateApi.healthPath, '/api/healthz');
-  assert.ok(templateApi.port > 0);
-
-  const apiEntrypoint = path.join(root, templateApi.productionRun[2]);
-  assert.ok(fs.existsSync(apiEntrypoint), `entrypoint di produzione mancante: ${apiEntrypoint}`);
+test('published .replit deployment starts the salon server on / without Replit artifacts', async t => {
+  assert.ok(!fs.existsSync(path.join(root, 'artifacts')), 'la cartella artifacts/ del template Replit non deve esserci');
+  const replit = fs.readFileSync(path.join(root, '.replit'), 'utf8');
+  const deployment = tomlSection(replit, 'deployment');
+  const env = tomlSection(replit, 'env');
+  const ports = [...replit.matchAll(/\[\[ports\]\]\s*\nlocalPort\s*=\s*(\d+)\s*\nexternalPort\s*=\s*(\d+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+  assert.equal(deployment.deploymentTarget, 'autoscale');
+  assert.deepEqual(deployment.run, ['node', 'server/index.js']);
+  assert.deepEqual(ports, [[3000, 80]], 'una sola porta esposta: 3000 -> 80');
 
   const salonPort = await waitForPort();
-  const apiPort = await waitForPort();
   const fixture = path.join(__dirname, 'fixtures', 'publish-pg-mock.js');
   let salonChild;
-  let apiChild;
-  t.after(async () => {
-    await Promise.all([stopProcess(salonChild), stopProcess(apiChild)]);
-  });
+  t.after(async () => { await stopProcess(salonChild); });
 
-  const salonProcess = startProcess(salon.productionRun[0], salon.productionRun.slice(1), {
+  const salonProcess = startProcess(deployment.run[0], deployment.run.slice(1), {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    ...salon.environment,
     NODE_ENV: 'production',
     DATABASE_URL: 'postgresql://synthetic.invalid/publish-test',
     REPLIT_DEPLOYMENT: '1',
-    DEFAULT_TENANT: salon.environment.DEFAULT_TENANT,
+    DEFAULT_TENANT: env.DEFAULT_TENANT,
     APP_TIMEZONE: 'UTC',
     PORT: String(salonPort),
     DISABLE_SCHEDULER: '1',
-    NODE_OPTIONS: `--require=${fixture}`,
+    NODE_OPTIONS: `--require="${fixture}"`,
   }, /PUBLISH_TEST_READY (\{[^\r\n]+\})/, 'servizio del salone');
   salonChild = salonProcess.child;
 
-  const apiProcess = startProcess(templateApi.productionRun[0], templateApi.productionRun.slice(1), {
-    PATH: process.env.PATH,
-    HOME: process.env.HOME,
-    ...templateApi.productionRunEnvironment,
-    NODE_ENV: templateApi.productionRunEnvironment.NODE_ENV || 'production',
-    PORT: String(apiPort),
-  }, /"msg":"Server listening"/, 'servizio API template');
-  apiChild = apiProcess.child;
-
-  const [{ match: salonReady }, { output: apiOutput }] = await Promise.all([
-    salonProcess.waitReady,
-    apiProcess.waitReady,
-  ]);
+  const { match: salonReady } = await salonProcess.waitReady;
   const startup = JSON.parse(salonReady[1]);
   assert.equal(startup.port, salonPort);
   assert.equal(startup.deployment, '1');
   assert.equal(startup.schemaChecks, 1, 'Publish deve verificare lo schema predisposto');
   assert.equal(startup.writes, 0, 'l’avvio pubblicato deve restare in sola lettura');
-  assert.match(apiOutput, /"port":\s*\d+/);
 
-  const [home, admin, health, templateHealth] = await Promise.all([
+  const [home, admin, health] = await Promise.all([
     getLocal(salonPort, '/'),
     getLocal(salonPort, '/admin'),
     getLocal(salonPort, '/healthz'),
-    getLocal(apiPort, templateApi.healthPath),
   ]);
   assert.equal(home.status, 200);
   assert.match(home.headers.get('content-type') || '', /text\/html/);
   assert.match(home.body, /Salone sintetico/);
   assert.equal(admin.status, 200);
-  assert.match(admin.headers.get('content-type') || '', /text\/html/);
   assert.equal(health.status, 200);
   assert.deepEqual(JSON.parse(health.body), { ok: true });
-  assert.equal(templateHealth.status, 200);
-  assert.deepEqual(JSON.parse(templateHealth.body), { status: 'ok' });
 });

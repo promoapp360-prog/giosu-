@@ -17,6 +17,7 @@ Sito del salone, prenotazioni online e gestionale in italiano.
 - `npm start` esegue `node server/index.js`.
 - Richiede `DATABASE_URL`, gestito da Replit (pannello Database → PostgreSQL).
 - In sviluppo l'applicazione applica le proprie migrazioni (`server/migrations`) e carica i dati del salone (`server/seed.js`) al primo avvio. In pubblicazione (`REPLIT_DEPLOYMENT=1`) lo schema è gestito da Replit Publish.
+- Niente artifact Replit (`artifacts/`) né template pnpm: la pubblicazione Autoscale usa solo la sezione `[deployment]` di `.replit` (`node server/index.js`, porta 3000 → 80). Non aggiungere artifact: una cartella `artifacts/` copiata da un'altra Repl non viene importata e il sito pubblicato risponde 404.
 - Sito pubblico: `/`. Gestionale: `/admin`. Area clienti: `/area-clienti`. Stato: `/healthz`.
 
 ## Secrets

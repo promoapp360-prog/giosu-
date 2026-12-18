@@ -1,4 +1,4 @@
-modules = ["nodejs-20", "python-base-3.13", "postgresql-16"]
+modules = ["nodejs-20", "postgresql-16"]
 run = "npm install --no-audit --no-fund --omit=dev && npm start"
 entrypoint = "server/index.js"
 
@@ -13,18 +13,6 @@ DEFAULT_TENANT = "gio-parrucchieri"
 [[ports]]
 localPort = 3000
 externalPort = 80
-
-[[ports]]
-localPort = 8080
-externalPort = 8080
-
-[[ports]]
-localPort = 8081
-externalPort = 8081
-
-[[ports]]
-localPort = 22549
-externalPort = 3000
 
 [deployment]
 deploymentTarget = "autoscale"
