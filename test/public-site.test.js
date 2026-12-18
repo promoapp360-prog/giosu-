@@ -31,7 +31,7 @@ test('sito pubblico: menu, pagine e foto del salone', () => {
   const booking = read('public/assets/booking.js');
   assert.match(booking, /booking-service-group/);
   assert.match(booking, /openCategories/);
-  assert.match(read('public/sw.js'), /gio-pwa-v3/);
+  assert.match(read('public/sw.js'), /gio-pwa-v4/);
   for (const m of site.matchAll(/'(\/assets\/gio\/[\w\/.-]+\.(?:jpg|png))'/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', m[1])), `foto ${m[1]}`);
   for (let n = 1; n <= 9; n++) for (const k of ['prima', 'dopo']) assert.ok(fs.existsSync(path.join(__dirname, '..', `public/assets/gio/prima-dopo/${n}-${k}.jpg`)), `prima/dopo ${n}`);
 });

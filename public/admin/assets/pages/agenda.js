@@ -24,7 +24,8 @@ export default async function ({ content, actions, params }) {
   const dateI = h('input', { type: 'date', value: S.date, style: { width: 'auto' }, onchange: () => { S.date = dateI.value; load(); } });
   const viewSeg = h('div', { class: 'seg agenda-view-seg' }, [['day', 'Giornaliera'], ['week', 'Settimanale'], ['month', 'Mensile']].map(([k, l]) => h('button', { 'data-v': k, onclick: () => { S.view = k; pref('agenda_view', k); load(); } }, l)));
   const staffSel = h('select', { class: 'agenda-staff-sel', 'aria-label': 'Operatore visualizzato', style: { width: 'auto' }, onchange: () => { S.staffFilter = staffSel.value; pref('agenda_staff', S.staffFilter); render(); } });
-  const locSel = h('select', { class: 'agenda-loc-sel', 'aria-label': 'Salone visualizzato', style: { width: 'auto' }, onchange: () => { S.locFilter = locSel.value; pref('agenda_location', S.locFilter); render(); } });
+  // Due pulsanti, uno per sede: un clic mostra solo quel salone, un secondo clic sullo stesso torna a tutti e due.
+  const locSel = h('div', { class: 'seg agenda-view-seg agenda-loc-seg', role: 'group', 'aria-label': 'Salone visualizzato' });
   const goToday=button('Vai a oggi',()=>{S.renderKey=null;S.date=today();load();},'btn ghost');
   const clockEl = h('span', { class: 'agenda-clock', 'aria-label': 'Ora attuale' });
   const updateClock = () => { clockEl.textContent = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: state.tenant?.timezone || 'Europe/Rome' }).format(new Date()); };
@@ -108,8 +109,11 @@ export default async function ({ content, actions, params }) {
     const salons = salonsInUse();
     if (S.locFilter && !salons.some(l => String(l.id) === S.locFilter)) S.locFilter = '';
     locSel.hidden = salons.length < 2;
-    locSel.replaceChildren(h('option', { value: '' }, 'Tutti i saloni'), ...salons.map(l => h('option', { value: l.id }, locName(l))));
-    locSel.value = S.locFilter;
+    locSel.replaceChildren(...salons.map(l => {
+      const on = String(l.id) === S.locFilter;
+      return h('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), title: on ? 'Mostra tutti e due i saloni' : `Mostra solo ${locName(l)}`,
+        onclick: () => { S.locFilter = on ? '' : String(l.id); pref('agenda_location', S.locFilter); render(); } }, locName(l));
+    }));
     if (S.staffFilter && S.staffFilter !== '__working__' && !visibleStaff().some(s => String(s.id) === S.staffFilter)) S.staffFilter = '';
     hoverCleanup.splice(0).forEach(fn=>fn());
     if(S.staffFilter&&S.staffFilter!=='__working__'&&!d.staff.some(s=>String(s.id)===S.staffFilter))S.staffFilter='';

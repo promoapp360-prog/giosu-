@@ -1,6 +1,6 @@
 // Cache offline solo per pagine pubbliche e risorse statiche; API e token di
 // gestione appuntamenti non vengono mai salvati nel browser.
-const CACHE = 'gio-pwa-v3';
+const CACHE = 'gio-pwa-v4';
 const CACHE_PREFIX = 'gio-pwa-';
 const LEGACY_CACHES = ['pa-static-v2'];
 const SHELL = [
