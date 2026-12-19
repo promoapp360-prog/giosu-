@@ -37,6 +37,7 @@ async function list({ content, actions }) {
   if (can('clients.edit')) actions.append(h('button', { class: 'btn primary', onclick: newCustomerDialog }, icon('plus'), 'Nuovo cliente'));
   if (can('settings.manage')) actions.append(button('Importa clienti B-Vanity', () => importBvanityDialog(locations, load)));
   if (can('settings.manage')) actions.append(button('Importa clienti Treatwell', () => importTreatwellDialog(load)));
+  if (can('settings.manage')) actions.append(button('Importa appuntamenti B-Vanity', () => importBvanityAppointmentsDialog(load)));
   if (can('clients.export')) actions.append(button([icon('download'), 'Esporta CSV'], () => download('/api/admin/customers-export.csv', 'clienti.csv')));
   const audSel = h('select', { style: { width: 'auto' }, onchange: () => { S.audience = audSel.value; S.offset = 0; load(); } }, h('option', { value: '' }, 'Tutte le categorie'), Object.entries(AUD).map(([k, v]) => h('option', { value: k }, v)));
   const tabsBox = h('div');
@@ -76,6 +77,41 @@ async function list({ content, actions }) {
     } catch (e) { res.innerHTML = ''; toastErr(e); }
   }
   load();
+}
+
+async function importBvanityAppointmentsDialog(onImported) {
+  const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'File appuntamenti B-Vanity' });
+  const status = h('div'), info = h('div');
+  const go = h('button', { class: 'btn primary', type: 'button', hidden: true }, 'Importa appuntamenti');
+  let dialog, summary = null;
+  file.addEventListener('change', async () => {
+    summary = null; go.hidden = true; status.replaceChildren(); info.replaceChildren();
+    try {
+      const d = JSON.parse(await file.files[0].text());
+      if (d.format !== 'bvanity-appointments') throw new Error('Questo non è il file appuntamenti di B-Vanity.');
+      const now = Date.now(), visits = new Set(d.appointments.map(a => a.shop + a.group)), future = new Set(d.appointments.filter(a => Date.parse(a.end) > now).map(a => a.shop + a.group));
+      summary = { visits: visits.size, future: future.size };
+      info.replaceChildren(h('div', { class: 'alert info', text: `${num(visits.size)} appuntamenti (${num(future.size)} futuri, ${num(visits.size - future.size)} di storico) e ${num(d.customers.length)} schede clienti con le loro note tecniche. Quelli già importati vengono saltati.` }),
+        h('p', { class: 'small muted', text: 'Lo storico entra come appuntamenti completati, senza incassi. I futuri occupano l’agenda e le prenotazioni online. Nessun messaggio viene inviato durante l’importazione.' }));
+      go.hidden = false;
+    } catch (e) { status.replaceChildren(h('div', { class: 'alert warn', text: e.message })); }
+  });
+  go.addEventListener('click', busy(go, async () => {
+    if (!summary || !(await confirmDialog(`Importare ${num(summary.visits)} appuntamenti da B-Vanity?`, { ok: 'Conferma importazione' }))) return;
+    try {
+      const r = await fetch('/api/admin/appointments/import/bvanity', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'PromoApp', 'Content-Type': 'application/json' }, body: file.files[0] });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Importazione non riuscita.');
+      await dialog.close();
+      toast(`${num(data.appointments)} appuntamenti importati${data.skipped_existing ? `, ${num(data.skipped_existing)} già presenti` : ''}`, 'ok');
+      if (data.unknown_services?.length || data.unknown_operators?.length) await confirmDialog(`Importazione completata. Servizi non trovati nel listino (salvati solo col nome): ${data.unknown_services.join(', ') || 'nessuno'}. Operatori non trovati: ${data.unknown_operators.join(', ') || 'nessuno'}.`, { ok: 'Ok' });
+      await onImported();
+    } catch (e) { status.replaceChildren(h('div', { class: 'alert warn', text: e.message })); }
+  }));
+  dialog = modal({ title: 'Importa appuntamenti da B-Vanity', size: 'wide',
+    body: h('div', { class: 'stack' }, h('p', { class: 'small muted', text: 'Carica il file "appuntamenti-bvanity.json" preparato dall’export. Importa prima i clienti.' }),
+      h('label', { class: 'field' }, h('span', { text: 'File appuntamenti' }), file), status, info),
+    footer: [button('Chiudi', () => dialog.close()), go] });
 }
 
 async function importBvanityDialog(locations, onImported) {

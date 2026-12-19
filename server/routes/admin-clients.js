@@ -8,6 +8,7 @@ const policy=require('../lib/appointment-policy');
 const customerDedupe=require('../lib/customer-dedupe');
 const treatwellImport=require('../lib/treatwell-import');
 const bvanityImport=require('../lib/bvanity-import');
+const bvanityAppointments=require('../lib/bvanity-appointments');
 const {customerSearch}=require('../lib/customer-search');
 async function limitedCustomer(req,id){
   const row=await db.one(`SELECT c.id,c.first_name,c.last_name,c.phone FROM customers c WHERE c.tenant_id=$1 AND c.id=$2
@@ -148,6 +149,15 @@ module.exports = function (r) {
       return {batch_id:batch.id,...await bvanityImport.commit(c,req.tenant.id,loc,batch.id,parsed)};
     });
     await audit(req,'import','customers',result.batch_id,{source:'bvanity',location_id:loc.id,record_count:result.imported_count,created:result.created_count,content_sha256:parsed.sha256});
+    return result;
+  });
+
+  // Appuntamenti (storico e futuri) e note tecniche dal vecchio gestionale B-Vanity: ricaricare lo stesso file non crea doppioni.
+  r.post('/api/admin/appointments/import/bvanity', async req => {
+    auth.require(req.user,'settings.manage');
+    const parsed=bvanityAppointments.parse(await H.readBody(req,bvanityAppointments.MAX_BYTES));
+    const result=await db.tx(c=>bvanityAppointments.commit(c,req.tenant.id,parsed));
+    await audit(req,'import','appointments',null,{source:'bvanity',appointments:result.appointments,services:result.services,customers_created:result.customers_created,content_sha256:parsed.sha256});
     return result;
   });
 

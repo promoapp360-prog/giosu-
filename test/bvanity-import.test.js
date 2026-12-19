@@ -29,3 +29,11 @@ test('legge l’anagrafica B-Vanity: nome, email, telefono, nascita, ingressi', 
 test('rifiuta un CSV che non è l’export clienti B-Vanity', () => {
   assert.throws(() => parseBvanityCsv(Buffer.from('"Nome","Telefono"\n"a","b"')), /B-Vanity/);
 });
+
+test('export appuntamenti B-Vanity: accetta il formato giusto e rifiuta il resto', () => {
+  const { parse } = require('../server/lib/bvanity-appointments');
+  const ok = { format: 'bvanity-appointments', customers: [], appointments: [{ shop: 'sa', group: 'g1', start: '2027-01-05T09:00:00Z', end: '2027-01-05T09:30:00Z', service: 'Taglio', operator: 'Giosuè', customer: 'c1' }] };
+  assert.equal(parse(Buffer.from(JSON.stringify(ok))).data.appointments.length, 1);
+  assert.throws(() => parse(Buffer.from('{"a":1}')), /B-Vanity/);
+  assert.throws(() => parse(Buffer.from(JSON.stringify({ ...ok, appointments: [{ ...ok.appointments[0], end: '2027-01-05T08:00:00Z' }] }))), /non validi/);
+});
