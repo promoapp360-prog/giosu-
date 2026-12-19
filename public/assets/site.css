@@ -491,3 +491,134 @@ body:not(.page-book) .btn{border-radius:0}
 .page-book .booking-salon:hover,.page-book .booking-salon:focus-visible{border-color:var(--gio-red);box-shadow:0 0 0 3px rgba(255,0,53,.12);outline:none}
 .page-book .booking-salon-current{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 14px;border-left:3px solid var(--gio-red);background:#fff5f7}
 @media (max-width:560px){.page-book .booking-salons{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Grafica del sito storico gioparrucchieri.com ===== */
+:root{--gc-red:var(--gio-red,#FF0035);--gc-red-dark:#d6002c;--gc-ink:#3a3a3a;--gc-text:#6e6e6e;--gc-grey:#ededed}
+.gc-wrap{width:min(1100px,100% - 40px);margin-inline:auto}
+.gc-center{text-align:center}
+.site-header.gc-header{position:sticky;top:0;z-index:50;background:#fff;border:0;box-shadow:0 2px 18px rgba(0,0,0,.05);backdrop-filter:none}
+.gc-header-inner{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:96px;width:min(1240px,100% - 32px);margin:0 auto}
+.gc-logo img{display:block;height:76px;width:auto}
+.gc-header-right{justify-self:end}
+.gc-header-book{display:inline-flex;align-items:center;gap:6px;color:var(--gc-ink);text-decoration:none;font:500 .78rem 'Poppins',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.gc-header-book .ic{width:18px;height:18px;color:var(--gc-red)}
+.site-header.gc-header .gc-burger{display:inline-grid;gap:5px;place-content:center;width:44px;height:44px;border:0;background:none;cursor:pointer;padding:0}
+.gc-burger span{display:block;width:24px;height:2px;background:var(--gc-red);border-radius:2px;transition:transform .2s,opacity .2s}
+.gc-burger[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.gc-burger[aria-expanded="true"] span:nth-child(2){opacity:0}
+.gc-burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.site-header.gc-header .main-nav.gc-nav{position:absolute;left:0;right:0;top:100%;display:none;flex-direction:column;align-items:center;gap:0;margin:0;padding:18px 20px 26px;background:#fff;box-shadow:0 18px 30px rgba(0,0,0,.08);border:0}
+.site-header.gc-header .main-nav.gc-nav.open{display:flex}
+.site-header.gc-header .main-nav.gc-nav a{padding:12px 0;font:500 .82rem 'Poppins',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--gc-ink);text-decoration:none;border:0}
+.site-header.gc-header .main-nav.gc-nav a[aria-current],.site-header.gc-header .main-nav.gc-nav a:hover{color:var(--gc-red);text-decoration:none}
+.site-header.gc-header .main-nav.gc-nav a.nav-book{margin-top:8px;padding:12px 26px;background:var(--gc-red);color:#fff}
+
+.gc-btn{display:inline-block;padding:13px 30px;background:var(--gc-red);color:#fff;text-decoration:none;border:0;border-radius:0;font:600 .72rem 'Poppins',sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:background .2s}
+.gc-btn:hover{background:var(--gc-red-dark);color:#fff}
+.gc-btn-block{display:block;text-align:center}
+.gc-btn-wide{display:block;width:100%;text-align:center;margin-top:34px}
+
+.gc-section{padding:90px 0;text-align:center;font-family:'Cormorant Garamond',Georgia,serif}
+.gc-head{max-width:720px;margin:0 auto 46px;text-align:center;padding:0 20px}
+.gc-script{margin:0 0 6px;color:var(--gc-red);font:italic 400 1.25rem 'Cormorant Garamond',Georgia,serif}
+.gc-head h2{margin:0;color:var(--gc-ink);font:400 clamp(2.3rem,4.6vw,3.4rem)/1.1 'Cormorant Garamond',Georgia,serif;letter-spacing:0}
+.gc-line{display:block;width:56px;height:1px;background:var(--gc-red);margin:22px auto}
+.gc-lead{margin:0;color:var(--gc-text);font:400 1.18rem/1.65 'Cormorant Garamond',Georgia,serif}
+.gc-head-sm h2{font-size:clamp(2rem,3.4vw,2.6rem)}
+
+.gc-hero{background:#fff;padding:0}
+.gc-hero-stage{position:relative;max-width:1920px;margin:0 auto;aspect-ratio:1922/825;min-height:440px;background:url('/assets/gio/home/hero-bg.jpg') center/cover no-repeat;overflow:hidden}
+.gc-hero-woman{position:absolute;left:50%;bottom:6%;width:min(43%,820px);min-width:330px;height:auto;transform:translateX(-50%);pointer-events:none}
+.gc-hero-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6% 20px 0;text-align:center}
+.gc-hero-copy h1{margin:0 0 30px;color:#fff;font:500 clamp(2.4rem,5.6vw,5.4rem)/1.05 'Cormorant Garamond',Georgia,serif;letter-spacing:0;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.gc-hero-down{position:absolute;left:50%;bottom:1.5%;transform:translateX(-50%);color:var(--gc-red)}
+.gc-hero-down .ic{width:28px;height:28px}
+
+.gc-welcome{padding-top:70px;padding-bottom:30px}
+
+.gc-founder{position:relative;padding:40px 0 90px;background:url('/assets/gio/home/intro-bg.jpg') left top/100% auto no-repeat;font-family:'Cormorant Garamond',Georgia,serif}
+.gc-founder-grid{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.gc-founder-text .gc-head{margin-bottom:30px;padding:0}
+.gc-founder-video video{display:block;width:100%;max-height:640px;aspect-ratio:4/5;object-fit:cover;background:#111}
+
+.gc-salons{padding-bottom:0}
+.gc-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.gc-strip a{display:block;overflow:hidden}
+.gc-strip img{display:block;width:100%;height:clamp(180px,19vw,360px);object-fit:cover;transition:transform .5s}
+.gc-strip a:hover img{transform:scale(1.05)}
+
+.gc-ba-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:920px;margin:0 auto}
+.gc-compare{position:relative;margin:0;aspect-ratio:3/4;overflow:hidden;user-select:none;touch-action:pan-y}
+.gc-compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gc-compare-before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.gc-compare::after{content:"";position:absolute;top:0;bottom:0;left:var(--pos);width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+.gc-compare-handle{position:absolute;top:50%;left:var(--pos);width:30px;height:30px;margin:-15px 0 0 -15px;background:#222;border:2px solid #fff;transform:rotate(45deg);pointer-events:none}
+.gc-compare input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.gc-section .gc-btn-wide{max-width:920px;margin-inline:auto}
+
+.gc-services{position:relative;padding:110px 0 70px;text-align:center;background:linear-gradient(#ededed,rgba(255,255,255,0) 100%),url('/assets/gio/home/services-bg.jpg') center bottom/cover no-repeat;font-family:'Cormorant Garamond',Georgia,serif}
+.gc-notch{position:absolute;top:-1px;left:50%;width:min(1328px,100%);transform:translateX(-50%) rotate(180deg);pointer-events:none}
+.gc-services-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:50px 70px;max-width:900px}
+.gc-services-grid article{flex:0 1 220px}
+.gc-services-grid h4{margin:0 0 20px;color:var(--gc-ink);font:500 .78rem 'Poppins',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.gc-services-grid p{margin:0;color:var(--gc-text);font-size:1.08rem;line-height:1.6}
+.gc-services .gc-center{margin:46px 0 0}
+.gc-brands{overflow:hidden;margin-top:60px;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.gc-brands-track{display:flex;align-items:center;gap:60px;width:max-content;animation:gc-marquee 40s linear infinite}
+.gc-brands img{height:56px;width:auto;object-fit:contain;filter:grayscale(1);opacity:.85}
+@keyframes gc-marquee{to{transform:translateX(-50%)}}
+
+.gc-booking{background:url('/assets/gio/home/booking-bg.png') center/cover no-repeat}
+.gc-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:720px;text-align:left}
+.gc-form input,.gc-form select,.gc-form textarea{width:100%;padding:12px 14px;border:1px solid #dcdcdc;border-radius:0;background:#fff;font:400 .95rem 'Cormorant Garamond',Georgia,serif;color:var(--gc-ink)}
+.gc-form input::placeholder,.gc-form textarea::placeholder{text-transform:uppercase;font-size:.72rem;letter-spacing:.08em;color:#9a9a9a}
+.gc-form select,.gc-form textarea,.gc-privacy,.gc-form .gc-btn,.gc-or{grid-column:1/-1}
+.gc-privacy{display:flex;gap:8px;align-items:flex-start;font-size:.95rem;color:var(--gc-text)}
+.gc-privacy input{width:auto;margin-top:4px}
+.gc-form .gc-btn-wide{margin-top:10px}
+.gc-or{margin:8px 0 0;color:var(--gc-text);font-size:1.05rem}
+.gc-or a{color:var(--gc-red)}
+
+.gc-visit{background:#fafafa}
+.gc-visit-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:940px}
+.gc-visit-card{background:#fff;padding:0 0 26px;box-shadow:0 6px 24px rgba(0,0,0,.04)}
+.gc-visit-card iframe{display:block;width:100%;height:240px;border:0}
+.gc-visit-card p{margin:20px 0 0;color:var(--gc-text);font-size:1.12rem;line-height:1.5}
+.gc-visit-card a{color:inherit}
+.gc-visit-links{font:500 .72rem 'Poppins',sans-serif!important;letter-spacing:.1em;text-transform:uppercase}
+.gc-visit-links a{color:var(--gc-red);text-decoration:none}
+
+.gc-footer{background:#fff;text-align:center;font-family:'Cormorant Garamond',Georgia,serif}
+.gc-social{position:relative;background:#dedede;padding:110px 20px 120px}
+.gc-social-curve{position:absolute;left:50%;top:-1px;width:min(1924px,100%);transform:translateX(-50%) rotate(180deg);pointer-events:none}
+.gc-social-curve-bottom{top:auto;bottom:-1px;transform:translateX(-50%)}
+.gc-social h2{margin:0;color:#fff;font:400 clamp(2rem,3.6vw,2.6rem) 'Cormorant Garamond',Georgia,serif}
+.gc-social-icons{display:flex;justify-content:center;gap:10px}
+.gc-social-icons a{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#fff;color:var(--gc-red)}
+.gc-social-icons .ic{width:19px;height:19px}
+.gc-footer-bar{margin:26px 20px 6px;color:var(--gc-text);font-size:1rem}
+.gc-footer-bar a{color:var(--gc-red);text-decoration:none}
+.gc-footer-links{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin:0 20px 30px;font:500 .72rem 'Poppins',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.gc-footer-links a,.gc-footer-links button{display:inline-flex;align-items:center;gap:5px;color:#8a8a8a;text-decoration:none;background:none;border:0;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.gc-footer-links .ic{width:14px;height:14px}
+.gc-wa-float{position:fixed;left:18px;bottom:18px;z-index:45;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#25d366;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.gc-wa-float .ic{width:30px;height:30px}
+.has-mobile-booking-bar .gc-wa-float{display:none}
+
+@media (max-width:900px){
+  .gc-header-inner{height:78px}.gc-logo img{height:60px}
+  .gc-header-book span{display:none}
+  .gc-founder-grid{grid-template-columns:1fr;gap:30px}
+  .gc-strip{grid-template-columns:repeat(3,1fr)}
+  .gc-ba-grid{grid-template-columns:1fr;max-width:420px}
+  .gc-visit-grid{grid-template-columns:1fr}
+  .gc-section{padding:64px 0}
+}
+@media (max-width:600px){
+  .gc-hero-stage{aspect-ratio:auto;height:min(92svh,620px);background-size:auto 100%}
+  .gc-hero-woman{width:auto;height:72%;min-width:0;bottom:7%}
+  .gc-hero-copy{justify-content:flex-end;padding-bottom:22%}
+  .gc-form{grid-template-columns:1fr}
+  .gc-services-grid{gap:36px}
+}
+@media (prefers-reduced-motion:reduce){.gc-brands-track{animation:none;flex-wrap:wrap;justify-content:center;width:auto}}

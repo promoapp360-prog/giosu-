@@ -40,9 +40,11 @@ const GIO = {
   // Le due sedi del salone (dati del sito storico e della scheda Google).
   salons: [
     { slug: 'santagnello', name: "Sant'Agnello", address: 'Corso Italia 72/74', city: "Sant'Agnello (NA)", zip: '80065', phone: '081 878 4742',
-      maps: GOOGLE_PLACE_URL, mapsQuery: "Gio Parrucchieri Corso Italia 72 80065 Sant'Agnello", priceCategory: "Sant'Agnello" },
+      maps: GOOGLE_PLACE_URL, mapsQuery: "Gio Parrucchieri Corso Italia 72 80065 Sant'Agnello", priceCategory: "Sant'Agnello",
+      embed: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3027.999650384499!2d14.393714415107143!3d40.629889679340934!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x133b99440e6a4bef%3A0x192ee0af33468480!2sCorso%20Italia%2C%2072%2C%2080065%20Sant%27Agnello%20NA!5e0!3m2!1sit!2sit!4v1613724805253!5m2!1sit!2sit' },
     { slug: 'meta', name: 'Meta', address: 'P.za Vittorio Veneto 12', city: 'Meta (NA)', zip: '80062', phone: '081 0571954',
-      maps: 'https://www.google.com/maps/search/?api=1&query=Gio+Parrucchieri+Piazza+Vittorio+Veneto+12+Meta', mapsQuery: 'Piazza Vittorio Veneto 12 80062 Meta NA', priceCategory: 'Meta' },
+      maps: 'https://www.google.com/maps/search/?api=1&query=Gio+Parrucchieri+Piazza+Vittorio+Veneto+12+Meta', mapsQuery: 'Piazza Vittorio Veneto 12 80062 Meta NA', priceCategory: 'Meta',
+      embed: 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d11945.226466702967!2d14.396068166735626!3d40.630017299358364!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x8c9870e802ba5002!2sGio%20Parrucchieri!5e0!3m2!1sit!2sit!4v1606472003673!5m2!1sit!2sit' },
   ],
 };
 const BA = n => [`/assets/gio/prima-dopo/${n}-prima.jpg`, `/assets/gio/prima-dopo/${n}-dopo.jpg`];
@@ -94,7 +96,7 @@ function layout(t, { title, description, body, path = '/', bodyClass = '', scrip
   const s = t.settings; const b = s.brand; const c = s.contact;
   const fullTitle = title ? `${title} · ${b.name}` : `${b.name} – ${b.tagline}`;
   const phoneHref = c.phone ? telHref(c.phone) : null;
-  const wa = waUrl(c.whatsapp, `Ciao, vorrei un'informazione`);
+  const wa = waUrl(c.whatsapp || GIO.salons[0].phone, 'Salve, vorrei delle informazioni');
   const booking = t.modules.booking && s.booking.enabled;
   const hasMobileBookingBar = booking && !bodyClass.split(/\s+/).includes('page-book');
   const bodyClasses = [bodyClass, hasMobileBookingBar ? 'has-mobile-booking-bar' : ''].filter(Boolean).join(' ');
@@ -115,35 +117,34 @@ function layout(t, { title, description, body, path = '/', bodyClass = '', scrip
 ${s.site.hero_image ? `<meta property="og:image" content="${e(s.site.hero_image)}">` : ''}<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest?v=4"><link rel="icon" href="${e(b.favicon_url || '/favicon.svg?v=6')}"><link rel="apple-touch-icon" href="/assets/pwa-icon-180.png?v=4">
-${SITE_FONTS}<link rel="stylesheet" href="/assets/site.css?v=23">
+${SITE_FONTS}<link rel="stylesheet" href="/assets/site.css?v=24">
 <style>:root{--primary:${e(b.primary)};--accent:${e(b.accent)};--bg:${e(b.background)};--font-h:'${e(b.font_heading)}',Georgia,serif;--font-b:'${e(b.font_body)}',system-ui,sans-serif}</style>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head><body class="${e(bodyClasses)}">
 <a class="skip" href="#main">Vai al contenuto</a>
-<header class="site-header"><div class="wrap header-inner">
-  <a href="/" class="brand">${logoMarkup(b)}</a>
-  <nav class="main-nav" id="main-nav" aria-label="Menu principale">${nav.map(([h, l, cls]) => `<a href="${h}"${cls ? ` class="${cls}"` : ''}${h === path ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-  <div class="header-cta">${phoneHref ? `<a class="icon-btn phone-btn" href="${phoneHref}" aria-label="Chiama il salone">${icon('phone')}</a>` : ''}
-  <button class="icon-btn menu-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="Apri menu">${icon('menu')}</button></div>
-</div></header>
-<main id="main">${body}</main>
-<footer class="gio-footer" id="contatti-footer">
-<img class="gio-footer-curve" src="/assets/gio/footer-curve.png" alt="" aria-hidden="true">
-<div class="wrap gio-footer-grid">
-  ${GIO.salons.map(x => `<div><p class="gio-script">Salone di</p><h2>${e(x.name)}</h2><p>${e(x.address)}<br>${e(x.zip)} ${e(x.city)}</p><p><a href="${telHref(x.phone)}">${icon('phone')} ${e(x.phone)}</a></p></div>`).join('')}
-  <div><p class="gio-script">Seguici sui</p><h2>Social</h2><div class="gio-social">${c.facebook ? `<a href="${e(c.facebook)}" rel="noopener" target="_blank" aria-label="Facebook">${icon('facebook')}</a>` : ''}${c.instagram ? `<a href="${e(c.instagram)}" rel="noopener" target="_blank" aria-label="Instagram">${icon('instagram')}</a>` : ''}${c.youtube ? `<a href="${e(c.youtube)}" rel="noopener" target="_blank" aria-label="YouTube">${icon('youtube')}</a>` : ''}${c.tiktok ? `<a href="${e(c.tiktok)}" rel="noopener" target="_blank" aria-label="TikTok">${icon('tiktok')}</a>` : ''}${wa ? `<a href="${e(wa)}" rel="noopener" target="_blank" aria-label="WhatsApp">${icon('whatsapp')}</a>` : ''}<a href="${e(googleUrl)}" rel="noopener noreferrer" target="_blank" aria-label="Google">${icon('google')}</a></div>
-  ${c.email ? `<p><a href="mailto:${e(c.email)}">${icon('mail')} ${e(c.email)}</a></p>` : ''}</div>
+<header class="site-header gc-header"><div class="gc-header-inner">
+  <span class="gc-header-side">${booking ? `<a class="gc-header-book" href="/prenota">${icon('calendar')}<span>Prenota</span></a>` : ''}</span>
+  <a href="/" class="gc-logo" aria-label="${e(b.name)} – Home"><img src="/assets/gio/logo.jpg" alt="${e(b.name)}" width="300" height="190"></a>
+  <span class="gc-header-side gc-header-right"><button class="menu-toggle gc-burger" aria-controls="main-nav" aria-expanded="false" aria-label="Apri menu"><span></span><span></span><span></span></button></span>
 </div>
-${booking ? `<div class="gio-footer-book">${bookBtn()}</div>` : ''}
+<nav class="main-nav gc-nav" id="main-nav" aria-label="Menu principale">${nav.map(([h, l, cls]) => `<a href="${h}"${cls ? ` class="${cls}"` : ''}${h === path ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+</header>
+<main id="main">${body}</main>
+<footer class="gc-footer" id="contatti-footer">
+<section class="gc-social"><img class="gc-social-curve" src="/assets/gio/footer-curve.png" alt="" aria-hidden="true">
+  <h2>Seguici sui Social</h2><span class="gc-line"></span>
+  <div class="gc-social-icons">${c.facebook ? `<a href="${e(c.facebook)}" rel="noopener" target="_blank" aria-label="Facebook">${icon('facebook')}</a>` : ''}${c.instagram ? `<a href="${e(c.instagram)}" rel="noopener" target="_blank" aria-label="Instagram">${icon('instagram')}</a>` : ''}${c.youtube ? `<a href="${e(c.youtube)}" rel="noopener" target="_blank" aria-label="YouTube">${icon('youtube')}</a>` : ''}${c.tiktok ? `<a href="${e(c.tiktok)}" rel="noopener" target="_blank" aria-label="TikTok">${icon('tiktok')}</a>` : ''}<a href="${e(googleUrl)}" rel="noopener noreferrer" target="_blank" aria-label="Google">${icon('google')}</a></div>
+  <img class="gc-social-curve gc-social-curve-bottom" src="/assets/gio/footer-curve.png" alt="" aria-hidden="true">
+</section>
+<p class="gc-footer-bar">${e(b.name)}© ${new Date().getFullYear()}${c.vat ? ` | P.IVA: ${e(c.vat)}` : ''} | <a href="/privacy">Privacy</a> e <a href="/cookie">Cookie Policy</a> | <a href="/termini">Condizioni</a> | Realizzato da <a href="https://promoapp.it" rel="noopener" target="_blank">PromoApp</a></p>
 <div class="gio-footer-access"><a class="gio-footer-admin" href="/admin">
   ${icon('lock')}<span class="gio-footer-admin-copy"><strong>Accesso gestionale</strong><small>Area riservata allo staff</small></span><span class="gio-footer-admin-arrow" aria-hidden="true">›</span>
 </a></div>
-<p class="gio-footer-links"><a href="/area-clienti">Area clienti</a><button type="button" class="pwa-install-link" data-pwa-install hidden>Installa l’app ${e(logoDisplayName(b))}</button></p>
-<div class="gio-footer-bar"><div class="wrap"><span>© ${new Date().getFullYear()} ${e(c.legal_name || b.name)}${c.vat ? ` · P.IVA ${e(c.vat)}` : ''}</span>
-  <span><a href="/privacy">Privacy Policy</a><a href="/cookie">Cookie Policy</a><a href="/termini">Condizioni</a></span></div></div>
+<p class="gc-footer-links"><a href="/area-clienti">Area clienti</a><button type="button" class="pwa-install-link" data-pwa-install hidden>Installa l’app ${e(logoDisplayName(b))}</button></p>
 </footer>
+${wa ? `<a class="gc-wa-float" href="${e(wa)}" target="_blank" rel="noopener" aria-label="Scrivici su WhatsApp">${icon('whatsapp')}</a>` : ''}
 ${booking ? `<div class="mobile-bar"><a class="btn btn-primary btn-book" href="/prenota">${icon('calendar')} Prenota on line</a>${wa ? `<a class="btn btn-wa" href="${e(wa)}" target="_blank" rel="noopener">${icon('whatsapp')}</a>` : ''}${phoneHref ? `<a class="btn btn-ghost" href="${phoneHref}">${icon('phone')}</a>` : ''}</div>` : ''}
-<script src="/assets/site.js?v=2" defer></script>${scripts.map(s => `<script src="${s}" defer></script>`).join('')}
+<script src="/assets/site.js?v=3" defer></script>${scripts.map(s => `<script src="${s}" defer></script>`).join('')}
 </body></html>`;
 }
 
@@ -186,6 +187,16 @@ function salonCards(withMaps = false, booking = false) {
   </article>`).join('')}</div>`;
 }
 
+function gcHead(script, title, text, cls = '') {
+  return `<div class="gc-head${cls ? ' ' + cls : ''}"><p class="gc-script">${e(script)}</p><h2>${e(title)}</h2><span class="gc-line"></span>${text ? `<p class="gc-lead">${e(text)}</p>` : ''}</div>`;
+}
+// Prima e dopo da trascinare, come sul sito storico.
+function gcCompare(n) {
+  const [before, after] = BA(n);
+  return `<figure class="gc-compare" style="--pos:50%"><img src="${after}" alt="Dopo" loading="lazy" width="960" height="1280"><div class="gc-compare-before"><img src="${before}" alt="Prima" loading="lazy" width="960" height="1280"></div>
+  <span class="gc-compare-handle" aria-hidden="true"></span><input type="range" min="0" max="100" value="50" aria-label="Confronta prima e dopo"></figure>`;
+}
+
 async function home(t) {
   const s = t.settings;
   const promos = s.site.show_promotions && t.modules.marketing ? await db.many(`SELECT title, description, kind, value, code, ends_on FROM promotions WHERE tenant_id=$1 AND active AND public AND NOT birthday
@@ -195,45 +206,66 @@ async function home(t) {
   const booking = t.modules.booking && s.booking.enabled;
   const googleRating = Number(s.site.google_rating || 0).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const googleReviewCount = Number(s.site.google_review_count || 0).toLocaleString('it-IT');
+  const waSalon = waUrl(c.whatsapp || GIO.salons[0].phone, '');
   const body = `
-<section class="gio-hero"><div class="gio-hero-bg" style="background-image:url('${e(s.site.hero_image || GIO.salonPhotos[1][0])}')"></div>
-  <div class="wrap gio-hero-inner"><p class="gio-script">${e(GIO.welcome)}</p><h1>${e(s.site.hero_title || GIO.title)}</h1>
-  <p class="gio-hero-text">${e(s.site.hero_subtitle || GIO.intro)}</p>
-  <div class="gio-hero-actions">${booking ? bookBtn() : ''}<a class="btn btn-outline btn-outline-light" href="#founder">Scopri di più</a></div>
-  ${s.site.google_rating ? `<a class="gio-hero-rating" href="${e(s.site.google_maps_url || GOOGLE_PLACE_URL)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">★★★★★</span> <strong>${e(googleRating)}</strong> · ${e(googleReviewCount)} recensioni Google</a>` : ''}</div>
+<section class="gc-hero" aria-label="${e(GIO.title)}">
+  <div class="gc-hero-stage"><img class="gc-hero-woman" src="/assets/gio/home/hero-woman.png" alt="" width="821" height="782" fetchpriority="high">
+  <div class="gc-hero-copy"><h1>${e(s.site.hero_title && s.site.hero_title !== GIO.title ? s.site.hero_title : 'Prenditi cura dei tuoi capelli')}</h1>
+  <a class="gc-btn" href="${booking ? '/prenota' : '#benvenuta'}">${booking ? 'Prenota da Giò Parrucchieri' : 'Scegli Giò Parrucchieri'}</a></div>
+  <a class="gc-hero-down" href="#benvenuta" aria-label="Scorri giù">${icon('chevron')}</a></div>
 </section>
 
-<section class="gio-section gio-founder" id="founder"><div class="wrap gio-split">
-  <div class="gio-photo"><img src="/assets/gio/salone/giosue.jpg" alt="Giosuè D’Esposito nel salone Giò Parrucchieri" width="830" height="359"></div>
-  <div><p class="gio-script">Founder</p><h2>${e(GIO.founder)}</h2><p class="gio-lead">${e(GIO.founderText)}</p><a class="btn btn-outline" href="/chi-siamo">Scopri di più</a></div>
+<section class="gc-section gc-welcome" id="benvenuta">${gcHead(GIO.welcome, GIO.title, s.site.hero_subtitle || GIO.intro)}</section>
+
+<section class="gc-founder" id="founder"><div class="gc-wrap gc-founder-grid">
+  <div class="gc-founder-text">${gcHead('Founder', GIO.founder, GIO.founderText, 'gc-head-sm')}<a class="gc-btn gc-btn-block" href="/chi-siamo">Scopri di più</a></div>
+  <div class="gc-founder-video"><video controls playsinline preload="metadata" src="/assets/gio/home/founder.mp4#t=0.5" aria-label="Video di presentazione"></video></div>
 </div></section>
 
-<section class="gio-section gio-soft"><div class="wrap">${head('I nostri', 'Saloni', GIO.salonsText, 'center')}
-  <div class="gio-grid-photos">${GIO.salonPhotos.map(([src, alt]) => `<a href="/gallery"><img src="${src}" alt="${e(alt)}" loading="lazy"></a>`).join('')}</div>
-</div></section>
+<section class="gc-section gc-salons">${gcHead('I nostri', 'Saloni', GIO.salonsText)}
+  <div class="gc-strip">${GIO.salonPhotos.map(([src, alt]) => `<a href="/gallery"><img src="${src}" alt="${e(alt)}" loading="lazy"></a>`).join('')}</div>
+</section>
 
-<section class="gio-section"><div class="wrap">${head('Choose your style', 'Prima e Dopo', GIO.mission, 'center')}
-  <div class="gio-ba-grid">${GIO.homeBeforeAfter.map(beforeAfterPair).join('')}</div>
-  <p class="center"><a class="btn btn-outline" href="/prima-e-dopo">Vedi tutti</a></p>
-</div></section>
+<section class="gc-section">${gcHead('Choose your style', 'Prima e Dopo', GIO.mission)}
+  <div class="gc-wrap"><div class="gc-ba-grid">${GIO.homeBeforeAfter.map(gcCompare).join('')}</div>
+  <a class="gc-btn gc-btn-wide" href="/prima-e-dopo">Vedi tutti</a></div>
+</section>
 
-<section class="gio-section gio-soft"><div class="wrap">${head('Find your colour, find yourself', 'Servizi', GIO.mission, 'center')}
-  <div class="gio-services">${GIO.services.map(([n, d]) => `<article class="gio-service">${icon('scissors')}<h3>${e(n)}</h3><p>${e(d)}</p></article>`).join('')}</div>
-  <p class="center"><a class="btn btn-outline" href="/servizi">Listini e prezzi</a></p>
-  <div class="gio-brands" aria-label="I marchi che usiamo">${GIO.brands.map(([f, alt]) => `<img src="/assets/gio/brand/${f}.png" alt="${e(alt)}" loading="lazy" width="300" height="200">`).join('')}</div>
-</div></section>
+<section class="gc-services"><img class="gc-notch" src="/assets/gio/home/over-curve.png" alt="" aria-hidden="true">
+  ${gcHead('Find your colour, find yourself', 'Servizi', GIO.mission)}
+  <div class="gc-wrap gc-services-grid">${GIO.services.map(([n, d]) => `<article><h4>${e(n)}</h4><p>${e(d)}</p></article>`).join('')}</div>
+  <p class="gc-center"><a class="gc-btn" href="/servizi">Listini e prezzi</a></p>
+  <div class="gc-brands" aria-label="I marchi che usiamo"><div class="gc-brands-track">${[...GIO.brands, ...GIO.brands].map(([f, alt], i) => `<img src="/assets/gio/brand/${f}.png" alt="${i < GIO.brands.length ? e(alt) : ''}" loading="lazy" width="300" height="200">`).join('')}</div></div>
+</section>
 
-${promos.length ? `<section class="gio-section"><div class="wrap">${head('Offerte', 'Promozioni attive', '', 'center')}<div class="card-grid">
+${promos.length ? `<section class="gc-section"><div class="gc-wrap">${gcHead('Offerte', 'Promozioni attive', '')}<div class="card-grid">
 ${promos.map(p => `<article class="promo-card"><div class="promo-value">${p.kind === 'percent' ? `-${+p.value}%` : `-${U.euro(p.value * 100)}`}</div><h3>${e(p.title)}</h3>${p.description ? `<p>${e(p.description)}</p>` : ''}
 ${p.code ? `<p class="small">Codice: <strong>${e(p.code)}</strong></p>` : ''}${p.ends_on ? `<p class="small muted">Valida fino al ${new Date(p.ends_on + 'T12:00:00Z').toLocaleDateString('it-IT')}</p>` : ''}</article>`).join('')}</div></div></section>` : ''}
 
-${reviews.length ? `<section class="gio-section"><div class="wrap">${head('Dicono di noi', 'Recensioni', '', 'center')}<div class="card-grid">
+${reviews.length ? `<section class="gc-section"><div class="gc-wrap">${gcHead('Dicono di noi', 'Recensioni', '')}<div class="card-grid">
 ${reviews.map(r => `<blockquote class="review"><div class="stars" aria-label="${r.rating} su 5">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div><p>${e(r.body)}</p><cite>${e(r.author)}</cite></blockquote>`).join('')}</div></div></section>` : ''}
 
-<section class="gio-cta"><div class="wrap center"><p class="gio-script">Treat Yourself</p><h2>Richiedi appuntamento</h2>
-  <p>Scegli servizio, sede, giorno e orario: la conferma arriva subito.</p>${booking ? bookBtn('Prenota on line', 'btn-lg') : `<a class="btn btn-primary" href="${telHref(c.phone)}">Chiama il salone</a>`}</div></section>
+<section class="gc-section gc-booking" id="richiedi">${gcHead('Treat Yourself', 'Richiedi appuntamento', '')}
+  <form class="gc-wrap gc-form" data-wa="${e(waSalon || '')}">
+    <input name="nome" placeholder="Nome" aria-label="Nome" required autocomplete="name">
+    <input name="numero" placeholder="Numero" aria-label="Numero di telefono" required inputmode="tel" autocomplete="tel">
+    <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email">
+    <input name="data" placeholder="Data appuntamento" aria-label="Data appuntamento" onfocus="this.type='date'">
+    <select name="sede" aria-label="Sede">${GIO.salons.map(x => `<option>${e(x.name)}</option>`).join('')}</select>
+    <textarea name="messaggio" placeholder="Messaggio" aria-label="Messaggio" rows="4"></textarea>
+    <label class="gc-privacy"><input type="checkbox" required> Ho letto l’<a href="/privacy">informativa sulla privacy</a> e acconsento al trattamento dei miei dati personali.</label>
+    <button class="gc-btn gc-btn-wide" type="submit">Fatti richiamare</button>
+    ${booking ? `<p class="gc-center gc-or">oppure <a href="/prenota">prenota on line</a>: scegli servizio, giorno e orario e la conferma arriva subito.</p>` : ''}
+  </form>
+</section>
 
-<section class="gio-section"><div class="wrap">${head('Our salons', 'Vieni a trovarci', GIO.visitText, 'center')}${salonCards(false, booking)}</div></section>`;
+<section class="gc-section gc-visit">${gcHead('Our salons', 'Vieni a trovarci', GIO.visitText)}
+  <div class="gc-wrap gc-visit-grid">${GIO.salons.map(x => `<article class="gc-visit-card" id="sede-${x.slug}">
+    <iframe title="Mappa del salone di ${e(x.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${e(x.embed || `https://www.google.com/maps?q=${encodeURIComponent(x.mapsQuery)}&output=embed`)}"></iframe>
+    <p>${e(x.address)},<br>${e(x.city)}<br><a href="${telHref(x.phone)}">${e(x.phone)}</a></p>
+    <p class="gc-visit-links"><a href="${e(x.maps)}" target="_blank" rel="noopener noreferrer">Indicazioni</a> · <a href="/servizi#${x.slug}">Listino</a>${booking ? ` · <a href="/prenota?sede=${x.slug}">Prenota</a>` : ''}</p>
+  </article>`).join('')}</div>
+</section>`;
   return layout(t, { body, path: '/' });
 }
 

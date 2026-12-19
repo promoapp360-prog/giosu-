@@ -9,6 +9,21 @@
     });
     nav.addEventListener('click', function (e) { if (e.target.tagName === 'A') { nav.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); } });
   }
+
+  // Prima e dopo da trascinare
+  Array.prototype.forEach.call(document.querySelectorAll('.gc-compare'), function (fig) {
+    var r = fig.querySelector('input');
+    if (r) r.addEventListener('input', function () { fig.style.setProperty('--pos', r.value + '%'); });
+  });
+  // "Fatti richiamare": prepara il messaggio WhatsApp per il salone
+  var form = document.querySelector('.gc-form');
+  if (form) form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = form.elements, wa = form.getAttribute('data-wa');
+    var d = f.data.value ? new Date(f.data.value + 'T12:00:00').toLocaleDateString('it-IT') : '';
+    var text = 'Salve, sono ' + f.nome.value + '. Vorrei essere richiamata per un appuntamento a ' + f.sede.value + (d ? ' per il ' + d : '') + '. Numero: ' + f.numero.value + (f.email.value ? ' · Email: ' + f.email.value : '') + (f.messaggio.value ? '\n' + f.messaggio.value : '');
+    if (wa) window.open(wa + (wa.indexOf('?') < 0 ? '?' : '&') + 'text=' + encodeURIComponent(text), '_blank', 'noopener');
+  });
   // Se un'immagine non si carica mostra uno sfondo elegante al suo posto
   function fail(el) {
     if (el.classList.contains('img-fallback')) return;

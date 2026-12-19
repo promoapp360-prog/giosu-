@@ -14,7 +14,7 @@ test('sito pubblico: menu, pagine e foto del salone', () => {
   const navEnd = site.indexOf('const googleUrl', navStart);
   assert.doesNotMatch(site.slice(navStart, navEnd), /\/admin|Area gestionale/);
   for (const p of ['/chi-siamo', '/prima-e-dopo', '/gallery', '/contatti']) assert.ok(site.includes(`pathname === '${p}'`), `pagina ${p}`);
-  const footerStart = site.indexOf('<footer class="gio-footer"');
+  const footerStart = site.indexOf('<footer class="gc-footer"');
   const footer = site.slice(footerStart, site.indexOf('</footer>', footerStart));
   assert.match(footer, /<a class="gio-footer-admin" href="\/admin">/);
   assert.match(footer, /Accesso gestionale/);
@@ -25,7 +25,7 @@ test('sito pubblico: menu, pagine e foto del salone', () => {
   const css = read('public/assets/site.css');
   assert.ok(css.includes('--gio-red:#FF0035'), 'rosso del pulsante Prenota on line come sul sito storico');
   assert.match(css, /\.btn-primary,\.btn-book[^{]*\{background:var\(--gio-red\)/);
-  assert.match(site, /\/assets\/site\.css\?v=23/);
+  assert.match(site, /\/assets\/site\.css\?v=24/);
   assert.match(site, /mt-service-category/);
   assert.match(css, /body\.has-mobile-booking-bar main/);
   const booking = read('public/assets/booking.js');
