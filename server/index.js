@@ -102,6 +102,12 @@ async function main() {
     log.info(`Tenant ${defaultTenant} non presente: eseguo il seed iniziale`);
     await require('./seed').run();
   }
+  // Operatori e listini reali ripresi dal vecchio gestionale: si applicano una volta sola per versione.
+  const gio = await db.one('SELECT id FROM tenants WHERE slug=$1', [defaultTenant]);
+  if (gio && defaultTenant === 'gio-parrucchieri') {
+    // Se l'importazione non riesce il gestionale parte lo stesso con i dati che ha: l'errore resta nel log.
+    try { await require('./lib/bvanity-listino').apply(gio.id); } catch (e) { log.error('Importazione listino non riuscita', e); }
+  }
   const port = parseInt(process.env.PORT || '3000', 10);
   server.listen(port, '0.0.0.0', () => log.info(`PromoApp Salon Suite in ascolto su :${port}`));
   if (process.env.DISABLE_SCHEDULER !== '1') scheduler.start();

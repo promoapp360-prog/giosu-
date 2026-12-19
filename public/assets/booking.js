@@ -105,6 +105,7 @@
     function matchesAudience(s, aud) {
       if (!s.online_bookable || s.package_only) return false;
       if (!S.cat.staff.some(function (m) { return staffCanDoOnline(m, s); })) return false;
+      if (!serviceInSalon(s)) return false;
       if (aud === 'bambino') return s.audience === 'bambino';
       if (s.gender === 'unisex') return s.audience !== 'bambino';
       if (s.gender) return s.gender === aud && s.audience !== 'bambino';
@@ -116,9 +117,15 @@
     function currentSalon() { return salonList().find(function (l) { return l.id === S.location; }) || null; }
     function chooseSalon(id) {
       S.location = id;
-      S.cat.staff = S.allStaff.filter(function (m) { return m.location_id === id; });
+      S.cat.staff = S.allStaff.filter(function (m) { return m.location_id == null || m.location_id === id; });
       S.services = []; S.openCategories = null; S.staff = null; S.staffExplicit = false; S.audience = null;
       S.date = null; S.time = null; S.days = []; S.step = 1;
+    }
+    // Un operatore che lavora in tutte e due le sedi porta con sé i servizi di entrambe: si mostrano solo quelli della sede scelta.
+    function serviceInSalon(s) {
+      var l = currentSalon(); if (!l) return true;
+      var cat = (S.cat.categories || []).find(function (c) { return c.id === s.category_id; }); if (!cat) return true;
+      return !salonList().some(function (o) { return o.id !== l.id && String(cat.name).indexOf(salonName(o) + ' · ') === 0; });
     }
     function catLabel(name) {
       var l = currentSalon(), pre = l ? salonName(l) + ' · ' : '';

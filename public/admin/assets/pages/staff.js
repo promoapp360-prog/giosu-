@@ -20,7 +20,7 @@ export default async function ({ content, actions }) {
       body.append(h('div', { class: 'grid g3' }, staff.map(s => h('div', { class: 'card', style: { cursor: 'pointer' }, onclick: () => editStaff(s) }, h('div', { class: 'card-b row', style: { flexWrap: 'nowrap', alignItems: 'flex-start' } },
         s.photo_url ? h('img', { src: s.photo_url, alt: '', style: { width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover' } }) : h('div', { class: 'avatar', style: { width: '56px', height: '56px', fontSize: '1.4rem', background: s.color }, text: s.name[0] }),
         h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { class: 'row' }, h('strong', { text: s.name }), s.active ? null : h('span', { class: 'badge err', text: 'Disattivo' })),
-          h('div', { class: 'small muted', text: [s.role_title, locations.length > 1 ? String(locations.find(l => l.id === s.location_id)?.name || 'Nessun salone').split(/\s+[–-]\s+/).pop() : null].filter(Boolean).join(' · ') }), h('div', { class: 'small', style: { marginTop: '6px' }, text: s.service_ids.length ? `${s.service_ids.length} servizi abilitati` : 'Tutti i servizi' }),
+          h('div', { class: 'small muted', text: [s.role_title, locations.length > 1 ? String(locations.find(l => l.id === s.location_id)?.name || 'Tutti e due i saloni').split(/\s+[–-]\s+/).pop() : null].filter(Boolean).join(' · ') }), h('div', { class: 'small', style: { marginTop: '6px' }, text: s.service_ids.length ? `${s.service_ids.length} servizi abilitati` : 'Tutti i servizi' }),
           h('div', { class: 'small muted', text: scheduleSummary(s) }),
           h('div', { class: 'row', style: { marginTop: '6px', gap: '6px' } }, s.online_bookable ? h('span', { class: 'badge ok', text: 'Prenotabile online' }) : null, s.commission_pct ? h('span', { class: 'badge', text: `Provvigione ${s.commission_pct}%` }) : null)))))),
       !staff.length ? h('div', { class: 'card empty', text: 'Nessun operatore' }) : null);
@@ -39,7 +39,7 @@ export default async function ({ content, actions }) {
   function editStaff(s) {
     const f = form([
       { name: 'name', label: 'Nome', required: true }, { name: 'role_title', label: 'Ruolo / qualifica' },
-      ...(locations.length > 1 ? [{ name: 'location_id', label: 'Salone', type: 'select', emptyLabel: 'Nessun salone', options: locations.map(l => [l.id, String(l.name || '').split(/\s+[–-]\s+/).pop()]) }] : []),
+      ...(locations.length > 1 ? [{ name: 'location_id', label: 'Salone', type: 'select', emptyLabel: 'Tutti e due i saloni', options: locations.map(l => [l.id, String(l.name || '').split(/\s+[–-]\s+/).pop()]) }] : []),
       { name: 'phone', label: 'Telefono', type: 'tel' }, { name: 'email', label: 'Email', type: 'email' },
       { name: 'specialties', label: 'Specializzazioni (sul sito)', full: true }, { name: 'bio', label: 'Presentazione (sul sito)', type: 'textarea' },
       { name: 'photo_url', label: 'Fotografia', type: 'image' },

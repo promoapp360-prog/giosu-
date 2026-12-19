@@ -310,19 +310,19 @@ function bookPage(t) {
   const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">Prenotazione online</p><h1>Prenota il tuo appuntamento</h1><p class="small muted">Scegli il salone, poi servizi, giorno e orario.</p></div></section>
   <section class="section"><div class="wrap narrow"><div id="booking-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div>
   <noscript><p>Per prenotare online è necessario JavaScript. In alternativa chiamaci al ${e(t.settings.contact.phone)}.</p></noscript></div></section>`;
-  return layout(t, { title: 'Prenota on line', description: `Prenota online da ${t.settings.brand.name}: scegli servizio, giorno e orario disponibili.`, body, path: '/prenota', bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
+  return layout(t, { title: 'Prenota on line', description: `Prenota online da ${t.settings.brand.name}: scegli servizio, giorno e orario disponibili.`, body, path: '/prenota', bodyClass: 'page-book', scripts: ['/assets/booking.js?v=10'] });
 }
 
 function managePage(t) {
   const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">La tua prenotazione</p><h1>Gestisci prenotazione</h1></div></section>
   <section class="section"><div class="wrap narrow"><div id="manage-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div></div></section>`;
-  return layout(t, { title: 'La tua prenotazione', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
+  return layout(t, { title: 'La tua prenotazione', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=10'] });
 }
 
 function waitlistInvitePage(t) {
   const body = `<section class="page-head compact"><div class="wrap"><p class="eyebrow">Lista d’attesa</p><h1>Conferma il posto</h1></div></section>
   <section class="section"><div class="wrap narrow"><div id="waitlist-invite-app" class="booking-app" aria-live="polite"><div class="loading">Caricamento…</div></div></div></section>`;
-  return layout(t, { title: 'Conferma il posto', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=9'] });
+  return layout(t, { title: 'Conferma il posto', body, bodyClass: 'page-book', scripts: ['/assets/booking.js?v=10'] });
 }
 
 function legal(t, kind) {

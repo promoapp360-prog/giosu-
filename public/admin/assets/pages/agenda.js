@@ -97,9 +97,9 @@ export default async function ({ content, actions, params }) {
     } catch (e) { toastErr(e); }
   }
 
-  // Filtro salone: un operatore appartiene alla sede indicata nella sua scheda (staff.location_id).
+  // Filtro salone: un operatore appartiene alla sede indicata nella sua scheda (staff.location_id); senza sede lavora in tutte e due.
   function salonsInUse() { const ids = new Set((S.data?.staff || []).map(s => s.location_id).filter(Boolean)); return (Array.isArray(locations) ? locations : []).filter(l => ids.has(l.id)); }
-  function staffInSalon(st) { return !S.locFilter || String(st?.location_id || '') === S.locFilter; }
+  function staffInSalon(st) { return !S.locFilter || !st?.location_id || String(st.location_id) === S.locFilter; }
   function visibleStaff() { return (S.data?.staff || []).filter(staffInSalon); }
   function staffIdInSalon(id) { if (!S.locFilter) return true; const st = (S.data?.staff || []).find(s => s.id === id); return staffInSalon(st); }
   function apptInSalon(a) { return !S.locFilter || staffIdInSalon(a.staff_id) || (a.services || []).some(r => staffIdInSalon(r.staff_id)); }
