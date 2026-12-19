@@ -1,5 +1,6 @@
 import { h, icon, get, post, patch, can, state, euro, today, addDays, weekday, toMin, minToT, localParts, fmtTime, longDate, fullName, statusBadge, STATUS, modal, form, toast, toastErr, confirmDialog, busy, button, cached, invalidate, dur, AUD, pref, loading, searchBox, fmtDateTime } from '../lib.js';
 import {appointmentPanel} from './appointment-panel.js';
+import {whatsappReminderBadge} from './whatsapp-reminder.js';
 import {createPlacement} from './appointment-placement.js';
 import {appointmentCreate} from './appointment-create.js';
 import {processingGaps} from './processing-gaps.js';
@@ -380,6 +381,8 @@ export default async function ({ content, actions, params }) {
     const el = h('div', { class: `appt st-${a.status} source-${source}${compact15 ? ' appt-15' : ''}`, 'data-source': source, 'data-appointment-id': a.id, 'data-service-item-id': sRow?.id || '', tabindex: '0', role: 'button', 'aria-label': accessibleName, title: accessibleName,
       style: { top: `${Math.round((it.s - minS) * PPM) + 4}px`, height: `${boxHeight}px`, left: `calc(${it.lane / it.lanes * 100}% + 4px)`, width: `calc(${100 / it.lanes}% - 8px)`, right: 'auto' } },
       appointmentCardContent(a, { services, categories, compact15 }));
+    // Come su B-Vanity: icona WhatsApp con il numero di promemoria mandati
+    if (!compact15 && workMin >= 30) { const wa = whatsappReminderBadge(a); if (wa) el.appendChild(wa); }
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAppt(a.id, sRow?.id); } });
     // Ogni servizio è un box indipendente: si sposta e si allunga da solo, anche se fa parte di un appuntamento con più servizi.
     const movable = editable && !a.shared_readonly && !['completato', 'cancellato', 'assente'].includes(a.status);
@@ -396,7 +399,7 @@ export default async function ({ content, actions, params }) {
     el.addEventListener('touchmove', e => { if (el.classList.contains('dragging')) e.preventDefault(); }, { passive: false });
     el.addEventListener('pointerdown', ev => {
       if(placement.active||blocks.active)return;
-      if (ev.target.classList.contains('resize') || ev.target.closest('.appt-posa-zone') || ev.button !== 0) return;
+      if (ev.target.classList.contains('resize') || ev.target.closest('.appt-posa-zone,.wa-badge') || ev.button !== 0) return;
       const sx = ev.clientX, sy = ev.clientY; let dragging = false; let target = null; let moved = false;
       const touch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
       let armed = !touch;

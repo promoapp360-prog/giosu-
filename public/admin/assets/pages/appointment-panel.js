@@ -1,6 +1,7 @@
 import {h,get,post,put,patch,can,state,euro,dur,fullName,fmtDateTime,fmtTime,longDate,localParts,today,addDays,
   statusBadge,modal,form,button,confirmDialog,toast,toastErr,cached,icon} from '../lib.js';
 import {openCheckout} from './cash.js';
+import {whatsappReminderBadge} from './whatsapp-reminder.js';
 import {quoteSection} from './financial-controls.js';
 
 export async function appointmentPanel(id,{focusItemId=null,onChange,onPlace}={}){
@@ -10,18 +11,7 @@ export async function appointmentPanel(id,{focusItemId=null,onChange,onPlace}={}
     cached('staff','/api/admin/staff').catch(()=>[]),
   ]);
   let a=appt,draft='',closed=false,contactDirty=false,contactDraft=null;
-  const locations=await cached('locations','/api/admin/r/locations').catch(()=>[]);
-  // Promemoria via WhatsApp: apre la chat con il cliente e il messaggio già scritto; l'invio lo fa il salone.
-  function whatsappLink(){
-    const num=String(a.phone||'').replace(/[^\d]/g,'').replace(/^00/,'');
-    if(num.length<8)return null;
-    const loc=(Array.isArray(locations)?locations:[]).find(l=>l.id===a.location_id);
-    const sede=loc?String(loc.name||'').split(/\s+[–-]\s+/).pop():'';
-    const brand=state.tenant?.name||(loc?String(loc.name||'').split(/\s+[–-]\s+/)[0]:'il salone');
-    const servizi=(a.services||[]).map(s=>s.name).filter((n,i,l)=>l.indexOf(n)===i).join(', ');
-    const text=`Ciao ${a.first_name||''}, ti ricordiamo l'appuntamento da ${brand}${sede?' a '+sede:''} ${longDate(localParts(a.starts_at).date).replace(/ \d{4}$/,"")} alle ${fmtTime(a.starts_at)}${servizi?' per '+servizi:''}. Se non puoi venire avvisaci, grazie! A presto`;
-    return `https://wa.me/${num.length<=10?'39'+num:num}?text=${encodeURIComponent(text.replace(/\s+/g,' ').trim())}`;
-  }
+
   const body=h('div',{class:'stack appointment-panel'}),footer=h('div',{class:'row'});
   const m=modal({title:'Dettaglio appuntamento',size:'side-drawer',body,footer:[footer],
     beforeClose:()=>!draft.trim()&&!contactDirty||confirmDialog('Ci sono modifiche non salvate. Vuoi uscire senza salvarle?',{ok:'Esci senza salvare'}),
@@ -181,10 +171,9 @@ export async function appointmentPanel(id,{focusItemId=null,onChange,onPlace}={}
         a.fee_percent!=null?h('span',{text:`Fee: ${a.fee_percent}%`}):null):null].filter(Boolean));
     footer.replaceChildren();
     if(state.me.role==='base')return;
-    // Come su B-Vanity: pulsante verde ben visibile per mandare il promemoria su WhatsApp
-    if(whatsappLink())body.append(h('a',{href:whatsappLink(),target:'_blank',rel:'noopener',class:'btn wa-reminder','aria-label':'Invia promemoria su WhatsApp'},icon('whatsapp'),'Invia promemoria WhatsApp'));
     body.append(h('section',{class:'stack'},h('div',{class:'row between'},h('h3',{text:'Cliente'}),active&&can('clients.edit')&&a.customer_id?button('Modifica contatti',contacts,'btn sm'):null),
       h('div',{class:'row'},a.phone?h('a',{href:`tel:${a.phone}`,class:'btn sm'},a.phone):h('span',{class:'muted',text:'Telefono mancante'}),
+        whatsappReminderBadge(a,{label:'Promemoria WhatsApp',onSent:()=>onChange&&onChange()}),
         financial&&a.email?h('a',{href:`mailto:${a.email}`,class:'btn sm'},a.email):null,
         a.customer_id&&can('clients.view')?h('a',{href:`#/clienti/${a.customer_id}`,class:'btn sm',onclick:async e=>{e.preventDefault();if(await m.close())location.hash=`#/clienti/${a.customer_id}`;}},'Scheda cliente'):null,
         can('agenda.edit')?button('Invia accesso cliente',sendCustomerCode,'btn sm'):null),

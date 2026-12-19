@@ -269,6 +269,17 @@ module.exports = function (r) {
         : null;
     return { ...present(req, loaded), ...(email_warning ? { email_warning } : {}) };
   });
+  // Promemoria WhatsApp: l'invio lo fa il salone dal proprio WhatsApp, qui si conta solo quante volte è stato aperto.
+  r.post('/api/admin/appointments/:id/whatsapp-reminder',async req=>{
+    auth.require(req.user,'agenda.view');
+    if(req.user.role==='base')throw H.forbidden();
+    const id=U.int(req.params.id,{min:1});
+    const a=await loadAppt(req.tenant,id,req.user);
+    const row=await db.one('UPDATE appointments SET wa_reminders=wa_reminders+1 WHERE tenant_id=$1 AND id=$2 RETURNING wa_reminders',[req.tenant.id,a.id]);
+    await audit(req,'whatsapp_reminder','appointment',id);
+    return { wa_reminders: row.wa_reminders };
+  });
+
   r.post('/api/admin/appointments/:id/notes',async req=>{
     auth.require(req.user,'agenda.edit','agenda.own');
     const b=await H.parseJson(req),id=U.int(req.params.id,{min:1});
