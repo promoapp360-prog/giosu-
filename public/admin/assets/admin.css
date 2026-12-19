@@ -488,3 +488,5 @@ body.page-agenda .agenda-waitlist-cnt{font-size:12px;font-weight:700;color:#4A93
 /* Pulsanti sede in agenda: il salone attivo è in rosso Giò */
 body.page-agenda .agenda-loc-seg button{min-height:34px}
 body.page-agenda .agenda-loc-seg button.on{background:#FF0035;color:#FFFFFF;font-weight:700;border-radius:4px}
+.clients-loc-seg button{min-height:34px}
+.clients-loc-seg button.on{background:#FF0035;color:#FFFFFF;font-weight:700;border-radius:4px}

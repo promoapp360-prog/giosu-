@@ -31,26 +31,37 @@ export default async function (ui) {
 }
 
 async function list({ content, actions }) {
-  const S = { q: '', filter: '', audience: '', offset: 0 };
+  const S = { q: '', filter: '', audience: '', offset: 0, loc: localStorage.getItem('clienti_sede') || '' };
+  const locations = await get('/api/admin/r/locations').catch(() => []);
+  const salonName = l => String(l?.name || '').split(/\s+[–-]\s+/).pop();
   if (can('clients.edit')) actions.append(h('button', { class: 'btn primary', onclick: newCustomerDialog }, icon('plus'), 'Nuovo cliente'));
+  if (can('settings.manage')) actions.append(button('Importa clienti B-Vanity', () => importBvanityDialog(locations, load)));
   if (can('settings.manage')) actions.append(button('Importa clienti Treatwell', () => importTreatwellDialog(load)));
   if (can('clients.export')) actions.append(button([icon('download'), 'Esporta CSV'], () => download('/api/admin/customers-export.csv', 'clienti.csv')));
   const audSel = h('select', { style: { width: 'auto' }, onchange: () => { S.audience = audSel.value; S.offset = 0; load(); } }, h('option', { value: '' }, 'Tutte le categorie'), Object.entries(AUD).map(([k, v]) => h('option', { value: k }, v)));
   const tabsBox = h('div');
   const res = h('div');
-  content.append(h('div', { class: 'row', style: { marginBottom: '12px' } }, searchBox('Cerca per nome, telefono, email…', q => { S.q = q; S.offset = 0; load(); }), audSel), tabsBox, card(null, res));
+  // Sede: un pulsante per salone, come in agenda; ripremendo quello attivo si vedono i clienti di tutte e due.
+  const locSeg = h('div', { class: 'seg agenda-loc-seg clients-loc-seg', role: 'group', 'aria-label': 'Sede dei clienti' });
+  function drawLoc() {
+    locSeg.replaceChildren(...locations.map(l => h('button', { type: 'button', class: String(l.id) === S.loc ? 'on' : '', 'aria-pressed': String(String(l.id) === S.loc),
+      onclick: () => { S.loc = String(l.id) === S.loc ? '' : String(l.id); localStorage.setItem('clienti_sede', S.loc); S.offset = 0; drawLoc(); load(); } }, salonName(l))));
+  }
+  if (locations.length > 1) drawLoc();
+  content.append(h('div', { class: 'row', style: { marginBottom: '12px' } }, searchBox('Cerca per nome, telefono, email…', q => { S.q = q; S.offset = 0; load(); }), audSel, locations.length > 1 ? locSeg : null), tabsBox, card(null, res));
   const FILTERS = [['', 'Tutti'], ['inactive', `Non tornano da ${state.tenant.modules ? '' : ''}tempo`], ['never', 'Mai venuti'], ['new', 'Nuovi (30 gg)'], ['birthday', 'Compleanno nel mese'], ['marketing', 'Con consenso marketing'], ['online', 'Prenotato online'], ['no_phone', 'Senza telefono'], ['blacklist', 'In blacklist']];
   function drawTabs() { tabsBox.innerHTML = ''; tabsBox.append(tabs(FILTERS.map(([k, l]) => [k, k === 'inactive' ? 'Inattivi' : l]), S.filter, k => { S.filter = k; S.offset = 0; drawTabs(); load(); })); }
   drawTabs();
   async function load() {
     res.innerHTML = ''; res.appendChild(loading());
     try {
-      const r = await get(`/api/admin/customers?${new URLSearchParams({ q: S.q, filter: S.filter, audience: S.audience, offset: S.offset, limit: 100 })}`);
+      const r = await get(`/api/admin/customers?${new URLSearchParams({ q: S.q, filter: S.filter, audience: S.audience, offset: S.offset, limit: 100, ...(S.loc ? { location_id: S.loc } : {}) })}`);
       res.innerHTML = '';
       res.append(h('div', { class: 'small muted', style: { marginBottom: '8px' }, text: `${num(r.total)} clienti` }),
         table([
           { label: 'Cliente', render: c => h('div', {title:c.notes?`${fullName(c)}\n\nNote cliente:\n${c.notes}`:null}, h('strong', { text: fullName(c) }), c.is_blacklist ? h('span', { class: 'badge err', style: { marginLeft: '6px' }, text: 'Blacklist' }) : null, c.is_blacklist && c.blacklist_reason ? h('div', { class: 'small', style: { color: 'var(--err)' }, text: c.blacklist_reason }) : null, c.notes ? h('div', { class: 'small', style: { color: 'var(--warn)' }, text: '⚠ ' + c.notes.slice(0, 60) }) : null) },
           { label: 'Contatti', render: c => h('div', { class: 'small' }, c.phone || '', c.email ? h('div', { class: 'muted', text: c.email }) : null) },
+          ...(locations.length > 1 ? [{ label: 'Sede', render: c => (c.location_ids || []).map(id => salonName(locations.find(l => l.id === id))).filter(Boolean).join(' · ') }] : []),
           { label: 'Categoria', render: c => c.audience ? AUD[c.audience] : '' },
           { label: 'Visite', key: 'visits', class: 'right mono' },
           ...(can('cash.reports')?[{ label: 'Speso', render: c => euro(c.spent_cents), class: 'right mono' }]:[]),
@@ -65,6 +76,58 @@ async function list({ content, actions }) {
     } catch (e) { res.innerHTML = ''; toastErr(e); }
   }
   load();
+}
+
+async function importBvanityDialog(locations, onImported) {
+  const file = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'File clienti B-Vanity' });
+  const sede = h('select', { 'aria-label': 'Sede del file' }, h('option', { value: '' }, 'Scegli la sede'), locations.map(l => h('option', { value: l.id }, String(l.name || '').split(/\s+[–-]\s+/).pop())));
+  const status = h('div'), previewBox = h('div', { class: 'stack' });
+  const importButton = h('button', { class: 'btn primary', type: 'button', hidden: true });
+  let preview = null, dialog;
+  // Il file di B-Vanity si chiama "crm - … - Sede.csv": la sede si sceglie da sola quando il nome la contiene.
+  file.addEventListener('change', () => {
+    const n = (file.files[0]?.name || '').toLowerCase();
+    const hit = locations.find(l => n.includes(String(l.name || '').split(/\s+[–-]\s+/).pop().toLowerCase()));
+    if (hit) sede.value = String(hit.id);
+    preview = null; importButton.hidden = true; previewBox.replaceChildren(); status.replaceChildren();
+  });
+  sede.addEventListener('change', () => { preview = null; importButton.hidden = true; previewBox.replaceChildren(); });
+  async function send(kind, sha) {
+    if (!file.files[0]) throw new Error('Seleziona il file CSV scaricato da B-Vanity.');
+    if (!sede.value) throw new Error('Scegli la sede a cui appartiene il file.');
+    const r = await fetch(`/api/admin/customers/import/bvanity/${kind}?location_id=${encodeURIComponent(sede.value)}`, { method: 'POST', credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'PromoApp', 'Content-Type': 'text/csv', ...(sha ? { 'X-Import-Sha256': sha } : {}) }, body: file.files[0] });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Importazione non riuscita.');
+    return data;
+  }
+  const analyze = h('button', { class: 'btn', type: 'button' }, 'Analizza file');
+  analyze.addEventListener('click', busy(analyze, async () => {
+    try {
+      preview = await send('preview'); status.replaceChildren();
+      const s = preview.stats;
+      previewBox.replaceChildren(
+        preview.already_imported ? h('div', { class: 'alert warn', text: 'Questo file è già stato importato: non verranno creati doppioni.' }) : null,
+        h('div', { class: 'alert info', text: `${preview.location}: ${num(s.record_count)} righe. ${num(preview.new_customers)} clienti nuovi, ${num(preview.merged_rows)} già presenti (stesso telefono, email o nome) che verranno uniti e riceveranno l'etichetta della sede.` }),
+        h('p', { class: 'small muted', text: `Con telefono: ${num(s.with_phone)} · con email: ${num(s.with_email)} · con data di nascita: ${num(s.with_birth_date)} · venuti almeno una volta: ${num(s.with_visits)}. Ingressi e spese di B-Vanity restano nei dati originali della scheda: non diventano appuntamenti o incassi.` }));
+      importButton.hidden = preview.already_imported;
+      importButton.textContent = `Importa ${num(s.record_count)} righe`;
+    } catch (e) { preview = null; importButton.hidden = true; status.replaceChildren(h('div', { class: 'alert warn', text: e.message })); }
+  }));
+  importButton.addEventListener('click', busy(importButton, async () => {
+    if (!preview) return;
+    if (!(await confirmDialog(`Importare i clienti di ${preview.location}? Il file contiene dati personali: verifica di avere l’autorizzazione. Non vengono inviati messaggi.`, { ok: 'Conferma importazione' }))) return;
+    try {
+      const r = await send('commit', preview.sha256);
+      await dialog.close(); toast(`${num(r.created_count)} clienti nuovi, ${num(r.merged_count)} uniti a schede esistenti`, 'ok'); await onImported();
+    } catch (e) { status.replaceChildren(h('div', { class: 'alert warn', text: e.message })); }
+  }));
+  dialog = modal({ title: 'Importa clienti da B-Vanity', size: 'wide',
+    body: h('div', { class: 'stack' },
+      h('p', { class: 'small muted', text: 'In B-Vanity: Clienti → Scarica CSV, una volta per ogni sede. Carica qui un file alla volta.' }),
+      h('label', { class: 'field' }, h('span', { text: 'File CSV B-Vanity' }), file),
+      h('label', { class: 'field' }, h('span', { text: 'Sede' }), sede), status, previewBox),
+    footer: [button('Chiudi', () => dialog.close()), analyze, importButton] });
 }
 
 async function importTreatwellDialog(onImported) {
@@ -237,7 +300,7 @@ async function detail({ content, actions, setTitle }, id) {
         h('p',{class:'small',text:'Note già salvate nella scheda, comprese quelle importate dal CSV. Per modificarle usa il campo “Note importanti per il team” nel Profilo.'}),
         h('div',{class:'customer-profile-notes-text',style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'320px',overflowY:'auto'},tabindex:'0',text:c.notes})) : null,
       tabs([['profilo', 'Profilo'], ['storico', `Appuntamenti (${D.appointments.length})`], ['tecnica', `Note e schede tecniche (${D.notes.length+(c.notes?1:0)})`], ['foto', `Foto (${D.photos.length})`],
-        can('settings.manage')&&D.imported_sources?.length?['treatwell','Dati originali Treatwell']:null,
+        can('settings.manage')&&D.imported_sources?.length?['treatwell',D.imported_sources.every(x=>x.source==='bvanity')?'Dati originali B-Vanity':'Dati originali importati']:null,
         ['acquisti', 'Acquisti e pacchetti'], ['punti', 'Fedeltà'], can('clients.export') ? ['gdpr', 'Privacy / GDPR'] : null].filter(Boolean), tab,async k => {if(await confirmChanges(body)){tab = k; render();}}),
       ({ profilo, storico, tecnica, foto, acquisti, punti, gdpr, treatwell })[tab]());
   }
@@ -318,12 +381,12 @@ async function detail({ content, actions, setTitle }, id) {
       consensusnotificationmarketing:'Consenso marketing Treatwell',
     };
     return h('div',{class:'stack'},
-      h('div',{class:'alert info',text:'Questa è una copia dei valori originali Treatwell. Vuoti, visite storiche, importi e consensi non modificano appuntamenti, cassa o invii del gestionale.'}),
-      D.imported_sources.map(source=>card(`Esportazione Treatwell · riga ${source.row_number}`,[
+      h('div',{class:'alert info',text:'Questa è una copia dei valori originali del vecchio gestionale. Vuoti, visite storiche, importi e consensi non modificano appuntamenti, cassa o invii del gestionale.'}),
+      D.imported_sources.map(source=>card(source.source==='bvanity'?`B-Vanity · ${source.source_data._sede||'export clienti'} · riga ${source.row_number}`:`Esportazione Treatwell · riga ${source.row_number}`,[
         h('div',{class:'stack'},source.source_columns.map(key=>h('div',{class:'customer-source-field'},
           h('strong',{class:'small',text:labels[key]||key}),
           h('span',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere'},text:source.source_data[key]===''?'(vuoto nel file)':String(source.source_data[key]??'')})))),
-        h('p',{class:'small muted',text:`Data di acquisizione Treatwell: ${source.acquisition_date||'non indicata'}`}),
+        source.source==='bvanity'?null:h('p',{class:'small muted',text:`Data di acquisizione Treatwell: ${source.acquisition_date||'non indicata'}`}),
       ])));
   }
   function gdpr() {

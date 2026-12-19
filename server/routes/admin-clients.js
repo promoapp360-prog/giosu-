@@ -7,6 +7,7 @@ const { audit, dbError } = require('./admin-core');
 const policy=require('../lib/appointment-policy');
 const customerDedupe=require('../lib/customer-dedupe');
 const treatwellImport=require('../lib/treatwell-import');
+const bvanityImport=require('../lib/bvanity-import');
 const {customerSearch}=require('../lib/customer-search');
 async function limitedCustomer(req,id){
   const row=await db.one(`SELECT c.id,c.first_name,c.last_name,c.phone FROM customers c WHERE c.tenant_id=$1 AND c.id=$2
@@ -119,6 +120,37 @@ module.exports = function (r) {
     return imported;
   });
 
+  // Clienti dal vecchio gestionale B-Vanity: un file per sede, i clienti già presenti vengono uniti e non duplicati.
+  async function bvanityRequest(req){
+    auth.require(req.user,'settings.manage');
+    const mime=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+    if(mime!=='text/csv'&&mime!=='application/vnd.ms-excel')throw H.bad('Carica un file CSV.');
+    const locationId=parseInt(req.query.location_id,10);
+    const loc=await db.one('SELECT id,name FROM locations WHERE tenant_id=$1 AND id=$2',[req.tenant.id,locationId||-1]);
+    if(!loc)throw H.bad('Scegli la sede a cui appartiene il file.');
+    const parsed=bvanityImport.parseBvanityCsv(await H.readBody(req,bvanityImport.MAX_BYTES));
+    return {loc,parsed};
+  }
+  r.post('/api/admin/customers/import/bvanity/preview', async req => {
+    const {loc,parsed}=await bvanityRequest(req);
+    const existing=await db.one('SELECT id,record_count FROM customer_import_batches WHERE tenant_id=$1 AND source=$2 AND content_sha256=$3',[req.tenant.id,'bvanity',parsed.sha256]);
+    const plan=await db.tx(c=>bvanityImport.plan(c,req.tenant.id,parsed));
+    return {sha256:parsed.sha256,location:loc.name,stats:parsed.stats,new_customers:plan.newCount,merged_rows:plan.matched,already_imported:!!existing};
+  });
+  r.post('/api/admin/customers/import/bvanity/commit', async req => {
+    const {loc,parsed}=await bvanityRequest(req);
+    if(String(req.headers['x-import-sha256']||'')!==parsed.sha256)throw H.conflict('Il file è cambiato dopo l’anteprima. Analizzalo di nuovo prima di importarlo.');
+    const result=await db.tx(async c=>{
+      const batch=await c.one(`INSERT INTO customer_import_batches(tenant_id,source,content_sha256,source_columns,record_count,created_by)
+        VALUES($1,'bvanity',$2,$3,$4,$5) ON CONFLICT(tenant_id,source,content_sha256) DO NOTHING RETURNING id`,
+        [req.tenant.id,parsed.sha256,parsed.headers,parsed.records.length,req.user.id]);
+      if(!batch)throw H.conflict('Questo file B-Vanity è già stato importato. Non sono stati creati duplicati.');
+      return {batch_id:batch.id,...await bvanityImport.commit(c,req.tenant.id,loc,batch.id,parsed)};
+    });
+    await audit(req,'import','customers',result.batch_id,{source:'bvanity',location_id:loc.id,record_count:result.imported_count,created:result.created_count,content_sha256:parsed.sha256});
+    return result;
+  });
+
   r.get('/api/admin/customers', async req => {
     auth.require(req.user, 'clients.view');
     const t = req.tenant;
@@ -138,6 +170,13 @@ module.exports = function (r) {
       where += ` AND (${customerSearch(req.query.q,params)})`;
     }
     if (['donna', 'uomo', 'bambino'].includes(req.query.audience)) { params.push(req.query.audience); where += ` AND c.audience=$${params.length}`; }
+    const locFilter = parseInt(req.query.location_id, 10);
+    if (locFilter) {
+      // Cliente della sede: etichetta ripresa dal vecchio gestionale oppure almeno un appuntamento in quel salone.
+      params.push(locFilter);
+      where += ` AND ($${params.length} = ANY(c.location_ids) OR EXISTS(SELECT 1 FROM appointments a LEFT JOIN staff st ON st.id=a.staff_id
+        WHERE a.tenant_id=c.tenant_id AND a.customer_id=c.id AND COALESCE(a.location_id, st.location_id)=$${params.length}))`;
+    }
     const days = parseInt(req.query.inactive_days || t.settings.crm.inactive_days || 60, 10);
     if (req.query.filter === 'inactive') where += ` AND c.last_visit_at IS NOT NULL AND c.last_visit_at < now() - interval '${days} days'`;
     if (req.query.filter === 'never') where += ` AND c.last_visit_at IS NULL`;
