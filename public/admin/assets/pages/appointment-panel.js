@@ -172,18 +172,19 @@ export async function appointmentPanel(id,{focusItemId=null,onChange,onPlace}={}
   function render(){
     const own=editable(),active=mutable(),departed=!!a.customer_departed_at,lp=localParts(a.starts_at),financial=can('cash.use');
     const sourceBadge=h('span',{class:`badge ${a.source==='online'?'err':'info'}`,text:a.source==='online'?'SITO / ONLINE':'DIRECT (Salone)'});
-    body.replaceChildren(h('div',{class:'row between'},h('h2',{text:(fullName(a)||'Occupato').toUpperCase()}),h('div',{class:'row',style:{gap:'6px'}},sourceBadge,statusBadge(a.status))),
+    body.replaceChildren(...[h('div',{class:'row between'},h('h2',{text:(fullName(a)||'Occupato').toUpperCase()}),h('div',{class:'row',style:{gap:'6px'}},sourceBadge,statusBadge(a.status))),
       h('p',{class:'muted',text:`${longDate(lp.date)} · ${lp.time}–${fmtTime(a.ends_at)} · ${a.staff_name}`}),
       a.is_blacklist?h('div',{class:'alert err',text:`Cliente in blacklist${a.blacklist_reason?': '+a.blacklist_reason:''}`}):null,
       (a.order_code||a.booking_code||a.fee_percent!=null)?h('div',{class:'row small muted',style:{gap:'12px',flexWrap:'wrap'}},
         a.order_code?h('span',{text:`Codice ordine: ${a.order_code}`}):null,
         a.booking_code?h('span',{text:`Codice prenotazione: ${a.booking_code}`}):null,
-        a.fee_percent!=null?h('span',{text:`Fee: ${a.fee_percent}%`}):null):null);
+        a.fee_percent!=null?h('span',{text:`Fee: ${a.fee_percent}%`}):null):null].filter(Boolean));
     footer.replaceChildren();
     if(state.me.role==='base')return;
+    // Come su B-Vanity: pulsante verde ben visibile per mandare il promemoria su WhatsApp
+    if(whatsappLink())body.append(h('a',{href:whatsappLink(),target:'_blank',rel:'noopener',class:'btn wa-reminder','aria-label':'Invia promemoria su WhatsApp'},icon('whatsapp'),'Invia promemoria WhatsApp'));
     body.append(h('section',{class:'stack'},h('div',{class:'row between'},h('h3',{text:'Cliente'}),active&&can('clients.edit')&&a.customer_id?button('Modifica contatti',contacts,'btn sm'):null),
       h('div',{class:'row'},a.phone?h('a',{href:`tel:${a.phone}`,class:'btn sm'},a.phone):h('span',{class:'muted',text:'Telefono mancante'}),
-        whatsappLink()?h('a',{href:whatsappLink(),target:'_blank',rel:'noopener',class:'btn sm','aria-label':'Promemoria su WhatsApp'},icon('whatsapp'),'Promemoria WhatsApp'):null,
         financial&&a.email?h('a',{href:`mailto:${a.email}`,class:'btn sm'},a.email):null,
         a.customer_id&&can('clients.view')?h('a',{href:`#/clienti/${a.customer_id}`,class:'btn sm',onclick:async e=>{e.preventDefault();if(await m.close())location.hash=`#/clienti/${a.customer_id}`;}},'Scheda cliente'):null,
         can('agenda.edit')?button('Invia accesso cliente',sendCustomerCode,'btn sm'):null),
