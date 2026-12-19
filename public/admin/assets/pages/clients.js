@@ -143,7 +143,7 @@ async function importBvanityDialog(locations, onImported) {
       preview = await send('preview'); status.replaceChildren();
       const s = preview.stats;
       previewBox.replaceChildren(
-        preview.already_imported ? h('div', { class: 'alert warn', text: 'Questo file è già stato importato: non verranno creati doppioni.' }) : null,
+        ...(preview.already_imported ? [h('div', { class: 'alert warn', text: 'Questo file è già stato importato: non verranno creati doppioni.' })] : []),
         h('div', { class: 'alert info', text: `${preview.location}: ${num(s.record_count)} righe. ${num(preview.new_customers)} clienti nuovi, ${num(preview.merged_rows)} già presenti (stesso telefono, email o nome) che verranno uniti e riceveranno l'etichetta della sede.` }),
         h('p', { class: 'small muted', text: `Con telefono: ${num(s.with_phone)} · con email: ${num(s.with_email)} · con data di nascita: ${num(s.with_birth_date)} · venuti almeno una volta: ${num(s.with_visits)}. Ingressi e spese di B-Vanity restano nei dati originali della scheda: non diventano appuntamenti o incassi.` }));
       importButton.hidden = preview.already_imported;

@@ -44,7 +44,7 @@ export default async function ({ content, actions }) {
     body.append(h('div', { class: 'grid g4', style: { marginBottom: '16px' } },
       kpi('Prodotti attivi', num(summary.products)), kpi('Valore a costo', euro(summary.cost_value)), kpi('Valore a listino', euro(summary.retail_value)),
       kpi('Sotto scorta', num(summary.low_count), summary.low_count ? summary.low.slice(0, 3).map(p => p.name).join(', ') : 'Tutto ok')));
-    if (summary.low_count) body.append(h('div', { class: 'alert warn', style: { marginBottom: '14px' } }, h('strong', { text: 'Da riordinare: ' }), summary.low.map(p => `${p.name} (${+p.stock} ${p.unit})`).join(', ')));
+    if (summary.low_count) body.append(h('div', { class: 'alert warn', style: { marginBottom: '14px' } }, h('strong', { text: `Da riordinare (${num(summary.low_count)}): ` }), summary.low.slice(0, 8).map(p => `${p.name} (${+p.stock} ${p.unit})`).join(', ') + (summary.low_count > 8 ? ` e altri ${num(summary.low_count - 8)}` : '')));
     body.append(tabs([['prodotti', 'Prodotti'], ['movimenti', 'Movimenti'], ['fornitori', 'Fornitori'], ['top', 'Più venduti']], tab, async k => { tab = k; if (k === 'movimenti') { movements = await get('/api/admin/stock/movements'); } render(); }));
     if (tab === 'prodotti') {
       if (locations.length > 1) body.append(h('div', { class: 'seg agenda-loc-seg clients-loc-seg', role: 'group', 'aria-label': 'Magazzino della sede', style: { marginBottom: '10px' } },
@@ -55,11 +55,13 @@ export default async function ({ content, actions }) {
         { label: 'Prodotto', render: p => h('div', null, h('strong', { text: p.name }), h('div', { class: 'small muted', text: [locations.length > 1 && p.location_id ? salonName(locations.find(l => l.id === p.location_id)) : null, p.brand, p.category, p.sku].filter(Boolean).join(' · ') })) },
         { label: 'Fornitore', render: p => (suppliers.find(s => s.id === p.supplier_id) || {}).name || '' },
         { label: 'Costo', render: p => euro(p.cost_cents), class: 'right mono' }, { label: 'Prezzo', render: p => p.retail ? euro(p.price_cents) : h('span', { class: 'muted', text: 'uso interno' }), class: 'right mono' },
-        { label: 'Giacenza', render: p => h('strong', { style: { color: p.stock <= p.min_stock ? 'var(--err)' : '' }, text: `${+p.stock} ${p.unit}` }), class: 'right' },
+        { label: 'Giacenza', render: p => h('strong', { style: { color: (p.min_stock > 0 && +p.stock <= +p.min_stock) || +p.stock < 0 ? 'var(--err)' : '' }, text: `${+p.stock} ${p.unit}` }), class: 'right' },
         { label: 'Scorta min.', render: p => `${+p.min_stock}`, class: 'right' },
         { label: '', render: p => edit ? h('div', { class: 'row', style: { flexWrap: 'nowrap' } },
           h('button', { class: 'btn sm', onclick: e => { e.stopPropagation(); moveDialog(p, 'carico'); } }, '+ Carico'), h('button', { class: 'btn sm', onclick: e => { e.stopPropagation(); moveDialog(p, 'uso'); } }, '− Scarico')) : '' },
-      ], list, { onRow: edit ? editProduct : null, empty: 'Nessun prodotto' })));
+      ], list.slice(0, 200), { onRow: edit ? editProduct : null, empty: 'Nessun prodotto' })));
+      // Oltre 2.700 articoli: se ne mostrano 200 alla volta, gli altri si trovano con la ricerca.
+      if (list.length > 200) body.append(h('p', { class: 'small muted', style: { marginTop: '8px' }, text: `Mostrati 200 prodotti su ${num(list.length)}: usa la ricerca per trovare gli altri.` }));
     } else if (tab === 'movimenti') {
       const LBL = { carico: 'Carico', scarico: 'Scarico', vendita: 'Vendita', uso: 'Uso in trattamento', rettifica: 'Rettifica', reso: 'Reso/storno' };
       body.append(card(null, table([{ label: 'Data', render: m => fmtDateTime(m.created_at) }, { label: 'Prodotto', key: 'product_name' }, { label: 'Tipo', render: m => LBL[m.kind] || m.kind },

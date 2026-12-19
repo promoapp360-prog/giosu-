@@ -102,7 +102,8 @@ export default async function ({ content, actions, params }) {
   function staffInSalon(st) { return !S.locFilter || !st?.location_id || String(st.location_id) === S.locFilter; }
   function visibleStaff() { return (S.data?.staff || []).filter(staffInSalon); }
   function staffIdInSalon(id) { if (!S.locFilter) return true; const st = (S.data?.staff || []).find(s => s.id === id); return staffInSalon(st); }
-  function apptInSalon(a) { return !S.locFilter || staffIdInSalon(a.staff_id) || (a.services || []).some(r => staffIdInSalon(r.staff_id)); }
+  // La sede scritta sull'appuntamento vale più di quella dell'operatore (Giosuè lavora in tutte e due).
+  function apptInSalon(a) { if (!S.locFilter) return true; if (a.location_id) return String(a.location_id) === S.locFilter; return staffIdInSalon(a.staff_id) || (a.services || []).some(r => staffIdInSalon(r.staff_id)); }
 
   function render() {
     const d = S.data; if (!d) return;
@@ -291,7 +292,7 @@ export default async function ({ content, actions, params }) {
           };
         });
       });
-      const list = projected.filter(a => localParts(a.starts_at).date === c.date && (!c.staffId || a.staff_id === c.staffId) && staffIdInSalon(a.staff_id) && (S.view === 'day' || !S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter))
+      const list = projected.filter(a => localParts(a.starts_at).date === c.date && (!c.staffId || a.staff_id === c.staffId) && staffIdInSalon(a.staff_id) && apptInSalon(a) && (S.view === 'day' || !S.staffFilter || S.staffFilter === '__working__' || String(a.staff_id) === S.staffFilter))
         .map(a => {
           const sMin = toMin(localParts(a.starts_at).time);
           const rawEnd = Math.max(sMin + 10, toMin(localParts(a.ends_at).time) || 1440);

@@ -450,9 +450,9 @@ module.exports = function (r) {
     auth.require(req.user, 'inventory.manage', 'inventory.view');
     const t = req.tenant;
     const value = await db.one(`SELECT COALESCE(sum(GREATEST(stock,0) * cost_cents),0)::bigint cost_value, COALESCE(sum(GREATEST(stock,0) * price_cents),0)::bigint retail_value,
-                                       count(*) FILTER (WHERE stock <= min_stock AND active)::int low_count, count(*) FILTER (WHERE active)::int products
+                                       count(*) FILTER (WHERE min_stock > 0 AND stock <= min_stock AND active)::int low_count, count(*) FILTER (WHERE active)::int products
                                   FROM products WHERE tenant_id=$1`, [t.id]);
-    const low = await db.many('SELECT id, name, stock, min_stock, unit FROM products WHERE tenant_id=$1 AND active AND stock <= min_stock ORDER BY stock - min_stock', [t.id]);
+    const low = await db.many('SELECT id, name, stock, min_stock, unit FROM products WHERE tenant_id=$1 AND active AND min_stock > 0 AND stock <= min_stock ORDER BY stock - min_stock LIMIT 50', [t.id]);
     const top = await db.many(`SELECT p.id, p.name, sum(i.qty)::float qty, sum(i.total_cents)::int revenue FROM sale_items i JOIN sales s ON s.id=i.sale_id JOIN products p ON p.id=i.ref_id
                                 WHERE s.tenant_id=$1 AND s.status='chiusa' AND i.kind='prodotto' AND s.closed_at > now() - interval '90 days' GROUP BY p.id ORDER BY qty DESC LIMIT 10`, [t.id]);
     return { ...value, low, top };
