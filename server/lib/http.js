@@ -108,6 +108,25 @@ function serveStatic(root) {
     try { st = fs.statSync(file); } catch { return false; }
     if (!st.isFile()) return false;
     const ext = path.extname(file).toLowerCase();
+    // Video: inviati a pezzi (Range), come richiede Safari su iPhone, senza tenerli in memoria.
+    if (ext === '.mp4' || ext === '.webm') {
+      const type = ext === '.mp4' ? 'video/mp4' : 'video/webm';
+      const base = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (m && (m[1] || m[2])) {
+        let start = m[1] ? +m[1] : Math.max(0, st.size - +m[2]);
+        let end = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+        if (start >= st.size || start > end) { res.writeHead(416, { ...base, 'Content-Range': `bytes */${st.size}` }); res.end(); return true; }
+        res.writeHead(206, { ...base, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+        if (req.method === 'HEAD') { res.end(); return true; }
+        fs.createReadStream(file, { start, end }).pipe(res);
+        return true;
+      }
+      res.writeHead(200, { ...base, 'Content-Length': st.size });
+      if (req.method === 'HEAD') { res.end(); return true; }
+      fs.createReadStream(file).pipe(res);
+      return true;
+    }
     const key = file + ':' + st.mtimeMs;
     let entry = staticCache.get(key);
     if (!entry) {
