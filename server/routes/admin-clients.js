@@ -9,6 +9,7 @@ const customerDedupe=require('../lib/customer-dedupe');
 const treatwellImport=require('../lib/treatwell-import');
 const bvanityImport=require('../lib/bvanity-import');
 const bvanityAppointments=require('../lib/bvanity-appointments');
+const bvanityExtra=require('../lib/bvanity-extra');
 const {customerSearch}=require('../lib/customer-search');
 async function limitedCustomer(req,id){
   const row=await db.one(`SELECT c.id,c.first_name,c.last_name,c.phone FROM customers c WHERE c.tenant_id=$1 AND c.id=$2
@@ -158,6 +159,15 @@ module.exports = function (r) {
     const parsed=bvanityAppointments.parse(await H.readBody(req,bvanityAppointments.MAX_BYTES));
     const result=await db.tx(c=>bvanityAppointments.commit(c,req.tenant.id,parsed));
     await audit(req,'import','appointments',null,{source:'bvanity',appointments:result.appointments,services:result.services,customers_created:result.customers_created,content_sha256:parsed.sha256});
+    return result;
+  });
+
+  // Magazzino, fornitori, uscite e card digitali dal vecchio gestionale B-Vanity.
+  r.post('/api/admin/import/bvanity-extra', async req => {
+    auth.require(req.user,'settings.manage');
+    const parsed=bvanityExtra.parse(await H.readBody(req,bvanityExtra.MAX_BYTES));
+    const result=await db.tx(c=>bvanityExtra.commit(c,req.tenant.id,parsed));
+    await audit(req,'import','inventory',null,{source:'bvanity',...result,content_sha256:parsed.sha256});
     return result;
   });
 

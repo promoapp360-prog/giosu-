@@ -24,7 +24,7 @@ const RES = {
   suppliers: { table: 'suppliers', perm: 'inventory.manage', read: 'inventory.view', order: 'name', search: ['name', 'email', 'phone'],
     fields: { name: 's!', phone: 's', email: 's', notes: 't' } },
   products: { table: 'products', perm: 'inventory.manage', read: 'inventory.view', order: 'name', search: ['name', 'sku', 'brand', 'category'],
-    fields: { name: 's!', sku: 's', category: 's', brand: 's', supplier_id: 'i', cost_cents: 'c', price_cents: 'c', min_stock: 'n', unit: 's', retail: 'b', active: 'b' },
+    fields: { name: 's!', sku: 's', category: 's', brand: 's', supplier_id: 'i', location_id: 'i', cost_cents: 'c', price_cents: 'c', min_stock: 'n', unit: 's', retail: 'b', active: 'b' },
     createOnly: { stock: 'n' } },
   promotions: { table: 'promotions', perm: 'marketing.manage', read: 'cash.use', order: 'active DESC, id DESC', search: ['title', 'code'],
     fields: { title: 's!', description: 't', kind: ['e!', ['percent', 'fixed']], value: 'n!', service_ids: 'ia', code: 's', starts_on: 'd', ends_on: 'd',
@@ -35,7 +35,7 @@ const RES = {
     fields: { recipient_name: 's', message: 't', expires_on: 'd', customer_id: 'i', status: ['e', ['attiva', 'esaurita', 'scaduta', 'annullata']] },
     createOnly: { initial_cents: 'c!' } },
   expenses: { table: 'expenses', perm: 'cash.reports', read: 'cash.reports', order: 'spent_on DESC, id DESC', search: ['description', 'category'],
-    fields: { spent_on: 'd!', category: 's!', description: 's!', amount_cents: 'c!', method: 's', supplier_id: 'i' } },
+    fields: { spent_on: 'd!', category: 's!', description: 's!', amount_cents: 'c!', method: 's', supplier_id: 'i', location_id: 'i' } },
   reviews: { table: 'reviews', perm: 'site.manage', read: 'site.manage', order: 'created_at DESC', search: ['author', 'body'],
     fields: { author: 's!', rating: 'i!', body: 't!', source: 's', approved: 'b' } },
   gallery: { table: 'gallery', perm: 'site.manage', read: 'site.manage', order: 'sort, id', search: ['caption'],
@@ -230,7 +230,9 @@ module.exports = function (r) {
     }
     if (req.query.active === '1' && s.fields.active) where += ' AND active';
     if (req.params.res === 'absences' && req.query.future === '1') where += ' AND ends_at > now()';
-    const limit = Math.min(U.int(req.query.limit || 500, { min: 1, max: 2000 }), 2000);
+    // Il magazzino ripreso da B-Vanity supera i 2.700 prodotti (uno per sede): l'elenco prodotti arriva intero.
+    const maxRows = req.params.res === 'products' ? 6000 : 2000;
+    const limit = Math.min(U.int(req.query.limit || (req.params.res === 'products' ? maxRows : 500), { min: 1, max: maxRows }), maxRows);
     let rows=await db.many(`SELECT * FROM ${s.table} WHERE ${where} ORDER BY ${s.order} LIMIT ${limit}`, params);
     if(req.params.res==='services') rows=await withServiceRelations(req.tenant.id,rows);
     return rows.map(row=>{

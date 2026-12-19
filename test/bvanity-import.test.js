@@ -37,3 +37,9 @@ test('export appuntamenti B-Vanity: accetta il formato giusto e rifiuta il resto
   assert.throws(() => parse(Buffer.from('{"a":1}')), /B-Vanity/);
   assert.throws(() => parse(Buffer.from(JSON.stringify({ ...ok, appointments: [{ ...ok.appointments[0], end: '2027-01-05T08:00:00Z' }] }))), /non validi/);
 });
+
+test('export magazzino/uscite/card B-Vanity: formato riconosciuto', () => {
+  const { parse } = require('../server/lib/bvanity-extra');
+  assert.equal(parse(Buffer.from(JSON.stringify({ format: 'bvanity-extra', products: [], expenses: [], cards: [] }))).data.products.length, 0);
+  assert.throws(() => parse(Buffer.from('{"format":"altro"}')), /B-Vanity/);
+});

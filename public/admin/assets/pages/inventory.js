@@ -1,4 +1,4 @@
-import { h, icon, get, post, put, del, can, euro, num, fmtDateTime, card, kpi, table, tabs, searchBox, formModal, modal, form, toast, toastErr, busy, barList, loading } from '../lib.js';
+import { h, icon, get, post, put, del, can, euro, num, fmtDateTime, card, kpi, table, tabs, searchBox, formModal, modal, form, toast, toastErr, busy, barList, loading, button, confirmDialog } from '../lib.js';
 
 export default async function ({ content, actions }) {
   let tab = 'prodotti', q = '';
@@ -6,6 +6,31 @@ export default async function ({ content, actions }) {
   const body = h('div'); content.append(body);
   if (edit) actions.append(h('button', { class: 'btn primary', onclick: () => (tab === 'fornitori' ? editSupplier() : editProduct()) }, icon('plus'), 'Nuovo'));
   let products = [], suppliers = [], summary = null, movements = [];
+  // Ogni sede ha il suo magazzino: pulsanti sede come in agenda (ripremendo quello attivo si vedono tutti).
+  const locations = await get('/api/admin/r/locations').catch(() => []);
+  const salonName = l => String(l?.name || '').split(/\s+[–-]\s+/).pop();
+  let loc = localStorage.getItem('magazzino_sede') || '';
+  if (can('settings.manage')) actions.append(button('Importa da B-Vanity', importBvanity));
+  function importBvanity() {
+    const file = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'File magazzino, uscite e card B-Vanity' });
+    const status = h('div');
+    const go = h('button', { class: 'btn primary', type: 'button' }, 'Importa');
+    let dialog;
+    go.addEventListener('click', busy(go, async () => {
+      if (!file.files[0]) return status.replaceChildren(h('div', { class: 'alert warn', text: 'Seleziona il file magazzino-uscite-card-bvanity.json.' }));
+      if (!(await confirmDialog('Importare magazzino, fornitori, uscite e card digitali da B-Vanity? Quanto già importato viene saltato.', { ok: 'Conferma importazione' }))) return;
+      try {
+        const r = await fetch('/api/admin/import/bvanity-extra', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'PromoApp', 'Content-Type': 'application/json' }, body: file.files[0] });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Importazione non riuscita.');
+        await dialog.close(); toast(`${num(d.products)} prodotti, ${num(d.expenses)} uscite, ${num(d.cards)} card importati`, 'ok'); load();
+      } catch (e) { status.replaceChildren(h('div', { class: 'alert warn', text: e.message })); }
+    }));
+    dialog = modal({ title: 'Importa da B-Vanity', size: 'wide', body: h('div', { class: 'stack' },
+      h('p', { class: 'small muted', text: 'Prodotti e giacenze di ogni sede, fornitori, uscite (in Report) e card digitali (gift e VIP, in Promo e fedeltà).' }),
+      h('label', { class: 'field' }, h('span', { text: 'File magazzino-uscite-card-bvanity.json' }), file), status),
+      footer: [button('Chiudi', () => dialog.close()), go] });
+  }
   async function load() {
     body.innerHTML = ''; body.appendChild(loading());
     try {
@@ -22,9 +47,12 @@ export default async function ({ content, actions }) {
     if (summary.low_count) body.append(h('div', { class: 'alert warn', style: { marginBottom: '14px' } }, h('strong', { text: 'Da riordinare: ' }), summary.low.map(p => `${p.name} (${+p.stock} ${p.unit})`).join(', ')));
     body.append(tabs([['prodotti', 'Prodotti'], ['movimenti', 'Movimenti'], ['fornitori', 'Fornitori'], ['top', 'Più venduti']], tab, async k => { tab = k; if (k === 'movimenti') { movements = await get('/api/admin/stock/movements'); } render(); }));
     if (tab === 'prodotti') {
-      const list = products.filter(p => !q || `${p.name} ${p.brand || ''} ${p.sku || ''} ${p.category || ''}`.toLowerCase().includes(q.toLowerCase()));
+      if (locations.length > 1) body.append(h('div', { class: 'seg agenda-loc-seg clients-loc-seg', role: 'group', 'aria-label': 'Magazzino della sede', style: { marginBottom: '10px' } },
+        locations.map(l => h('button', { type: 'button', class: String(l.id) === loc ? 'on' : '', 'aria-pressed': String(String(l.id) === loc),
+          onclick: () => { loc = String(l.id) === loc ? '' : String(l.id); localStorage.setItem('magazzino_sede', loc); render(); } }, salonName(l)))));
+      const list = products.filter(p => !loc || !p.location_id || String(p.location_id) === loc).filter(p => !q || `${p.name} ${p.brand || ''} ${p.sku || ''} ${p.category || ''}`.toLowerCase().includes(q.toLowerCase()));
       body.append(h('div', { style: { marginBottom: '10px' } }, searchBox('Cerca prodotto…', v => { q = v; render(); }, q)), card(null, table([
-        { label: 'Prodotto', render: p => h('div', null, h('strong', { text: p.name }), h('div', { class: 'small muted', text: [p.brand, p.category, p.sku].filter(Boolean).join(' · ') })) },
+        { label: 'Prodotto', render: p => h('div', null, h('strong', { text: p.name }), h('div', { class: 'small muted', text: [locations.length > 1 && p.location_id ? salonName(locations.find(l => l.id === p.location_id)) : null, p.brand, p.category, p.sku].filter(Boolean).join(' · ') })) },
         { label: 'Fornitore', render: p => (suppliers.find(s => s.id === p.supplier_id) || {}).name || '' },
         { label: 'Costo', render: p => euro(p.cost_cents), class: 'right mono' }, { label: 'Prezzo', render: p => p.retail ? euro(p.price_cents) : h('span', { class: 'muted', text: 'uso interno' }), class: 'right mono' },
         { label: 'Giacenza', render: p => h('strong', { style: { color: p.stock <= p.min_stock ? 'var(--err)' : '' }, text: `${+p.stock} ${p.unit}` }), class: 'right' },
@@ -46,7 +74,8 @@ export default async function ({ content, actions }) {
   function editProduct(p) {
     formModal({ title: p ? 'Modifica prodotto' : 'Nuovo prodotto', values: p || { unit: 'pz', retail: true, active: true, min_stock: 1 },
       fields: [{ name: 'name', label: 'Nome', required: true }, { name: 'brand', label: 'Marca' }, { name: 'category', label: 'Categoria', placeholder: 'Shampoo, colore, styling…' }, { name: 'sku', label: 'Codice / EAN' },
-        { name: 'supplier_id', label: 'Fornitore', type: 'select', options: suppliers.map(s => [s.id, s.name]) }, { name: 'unit', label: 'Unità', type: 'select', empty: false, options: [['pz', 'pezzi'], ['ml', 'ml'], ['g', 'grammi'], ['tubo', 'tubi'], ['flac', 'flaconi']] },
+        { name: 'supplier_id', label: 'Fornitore', type: 'select', options: suppliers.map(s => [s.id, s.name]) },
+        ...(locations.length > 1 ? [{ name: 'location_id', label: 'Sede', type: 'select', emptyLabel: 'Tutte e due', options: locations.map(l => [l.id, salonName(l)]) }] : []), { name: 'unit', label: 'Unità', type: 'select', empty: false, options: [['pz', 'pezzi'], ['ml', 'ml'], ['g', 'grammi'], ['tubo', 'tubi'], ['flac', 'flaconi']] },
         { name: 'cost_cents', label: 'Prezzo di acquisto (€)', type: 'money' }, { name: 'price_cents', label: 'Prezzo di vendita (€)', type: 'money' },
         p ? null : { name: 'stock', label: 'Giacenza iniziale', type: 'number', min: 0 }, { name: 'min_stock', label: 'Scorta minima (avviso)', type: 'number', min: 0 },
         { name: 'retail', label: 'In vendita al banco', type: 'checkbox' }, { name: 'active', label: 'Attivo', type: 'checkbox' }].filter(Boolean),
